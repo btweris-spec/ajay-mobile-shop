@@ -1,0 +1,209 @@
+{
+  "shop_name": "AJAY MOBILE SHOP",
+  "contact_numbers": [
+    "7992173502",
+    "9651198682"
+  ],
+  "version": 1,
+  "data_completeness": "PARTIAL - NOT A COMPLETE CATALOGUE",
+  "important": [
+    "This file contains only exact model lines recoverable from the available chat context.",
+    "Missing model lines have not been invented.",
+    "Known entry counts and New List placeholder counts are recorded as metadata.",
+    "Append exactly one Coming Soon after existing New List placeholders when rendering the catalogue."
+  ],
+  "categories": [
+    {
+      "id": "folder_display_combo",
+      "name": "Folder / Display / Combo",
+      "brands": [
+        "VIVO IQOO",
+        "REDMI POCO",
+        "REALME OPPO ONEPLUS",
+        "SAMSUNG",
+        "ITEL TECNO INFINIX",
+        "LAVA MICRO MOTO",
+        "NOTHING",
+        "PEACE",
+        "HONOR",
+        "M HORSE",
+        "ALCATEL",
+        "SNEXIAN"
+      ],
+      "entries": [],
+      "known_counts": {
+        "VIVO IQOO": 54
+      },
+      "status": "incomplete",
+      "notes": "54 VIVO IQOO entries were noted in prior chat context, but their exact model lines are not available."
+    },
+    {
+      "id": "back_cover",
+      "name": "Back Cover",
+      "brands": [
+        "OPPO REALME ONEPLUS",
+        "REDMI POCO",
+        "SAMSUNG",
+        "VIVO IQOO",
+        "INFINIX ITEL TECNO",
+        "GOOGLE PIXEL",
+        "MOTO",
+        "IPHONE",
+        "NOTHING"
+      ],
+      "entries": [
+        {
+          "number": 1,
+          "text": "Nothing Phone 2a = Nothing Phone 2a Plus",
+          "type": "compatibility"
+        }
+      ],
+      "placeholders": [
+        {
+          "text": "New List",
+          "count": 5
+        }
+      ],
+      "status": "incomplete",
+      "notes": "Only the first compatibility line and count of trailing New List placeholders are available."
+    },
+    {
+      "id": "tempered_glass",
+      "name": "Normal Tempered Glass",
+      "brands": [
+        "Universal Tempered Glass"
+      ],
+      "entries": [],
+      "known_counts": {
+        "numbered_entries": "2–109"
+      },
+      "placeholders": [
+        {
+          "text": "New List",
+          "count": 2
+        }
+      ],
+      "status": "incomplete",
+      "notes": "Number range is known, but exact model lines are unavailable."
+    },
+    {
+      "id": "uv_glass",
+      "name": "Curved / UV Glass",
+      "brands": [
+        "Universal UV Glass"
+      ],
+      "entries": [],
+      "known_counts": {
+        "numbered_entries": "2–39"
+      },
+      "placeholders": [
+        {
+          "text": "New List",
+          "count": 6
+        }
+      ],
+      "status": "incomplete",
+      "notes": "Number range is known, but exact model lines are unavailable."
+    },
+    {
+      "id": "oca_glass",
+      "name": "Touch / OCA Glass",
+      "brands": [
+        "LAVA MICRO MOTO",
+        "VIVO IQOO",
+        "REALME OPPO ONEPLUS",
+        "REDMI POCO",
+        "SAMSUNG",
+        "ITEL TECNO INFINIX"
+      ],
+      "entries": [
+        {
+          "number": 1,
+          "text": "Samsung A32 4g = Samsung M32 4g",
+          "type": "compatibility"
+        },
+        {
+          "number": 2,
+          "text": "Samsung f22 = Samsung a22 4g = Samsung m22",
+          "type": "compatibility"
+        },
+        {
+          "number": 3,
+          "text": "Samsung m23 5g = Samsung a12 = Samsung m12 = Samsung f12 = Samsung a02 = Samsung m02 = Samsung a32...",
+          "type": "incomplete_source"
+        }
+      ],
+      "known_counts": {
+        "LAVA MICRO MOTO": 25
+      },
+      "placeholders": [
+        {
+          "text": "New List",
+          "count": 7,
+          "applies_to": "LAVA MICRO MOTO"
+        }
+      ],
+      "status": "incomplete",
+      "notes": "Samsung line 3 is truncated in the available conversation record. LAVA MICRO MOTO count is known but exact lines are unavailable."
+    },
+    {
+      "id": "display_connector",
+      "name": "Display Connector",
+      "brands": [
+        "VIVO IQOO",
+        "REDMI POCO",
+        "REALME OPPO ONEPLUS",
+        "SAMSUNG",
+        "ITEL TECNO INFINIX",
+        "LAVA MICRO MOTO"
+      ],
+      "entries": [],
+      "status": "incomplete",
+      "notes": "Only brand groups are available; no exact model lines are currently available."
+    },
+    {
+      "id": "battery",
+      "name": "Battery",
+      "brands": [
+        "OPPO ONEPLUS REALME",
+        "VIVO IQOO",
+        "REDMI POCO",
+        "MOTO",
+        "SAMSUNG",
+        "INFINIX ITEL TECNO",
+        "NOKIA",
+        "LENOVO",
+        "HONOR"
+      ],
+      "entries": [
+        {
+          "number": 2,
+          "text": "BLP605 = Oppo A33 = Oppo A33T = Oppo F1 = Oppo A35",
+          "type": "compatibility"
+        },
+        {
+          "number": 3,
+          "text": "BLP609 = Oppo F1 Plus",
+          "type": "compatibility"
+        },
+        {
+          "number": 4,
+          "text": "BLP611 = Oppo R9 Plus",
+          "type": "compatibility"
+        },
+        {
+          "number": 5,
+          "text": "BLP615 = Oppo A37",
+          "type": "compatibility"
+        },
+        {
+          "number": 6,
+          "text": "BLP619 = Oppo ...",
+          "type": "incomplete_source"
+        }
+      ],
+      "status": "incomplete",
+      "notes": "Entry 6 is truncated; remaining battery model lines are unavailable."
+    }
+  ]
+}
