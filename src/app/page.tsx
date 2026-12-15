@@ -301,6 +301,9 @@ export default function Home() {
 
   return (
     
+      
+
+<main id="top" className="site-shell">
       <a
         href="https://chat.whatsapp.com/JtZi1mf9amRApWXluBZsTz?s=cl&p=a&iam=2"
         target="_blank"
@@ -317,8 +320,6 @@ export default function Home() {
         </span>
         <span className="whatsapp-banner-cta">JOIN NOW</span>
       </a>
-
-<main id="top" className="site-shell">
       <header className="site-header">
         <a className="brand-lockup" href="#top" onClick={showHome} aria-label={`${shop.name} home`}>
           <span className="brand-mark" aria-hidden="true"><Smartphone size={22} strokeWidth={2.2} /></span>
