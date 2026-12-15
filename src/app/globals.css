@@ -510,3 +510,12 @@ button { color: inherit; }
 .feedback-info-card p { color: #cbd5e1; line-height: 1.6; font-size: 14px; }
 .feedback-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
 .feedback-note { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.06); font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+
+.feedback-form select { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16); background: #1e293b; color: #fff; font-size: 14px; }
+.feedback-form select option { background: #0f172a; color: #fff; }
+/* Clean compact spacing */
+.site-shell > section { padding-top: 28px; padding-bottom: 28px; }
+.site-shell > section .section-head { margin-bottom: 14px; }
+.site-shell > section .section-sub { max-width: 560px; }
+.hub-card { padding: 16px 14px; border-radius: 14px; }
+.feedback-card { padding: 20px; border-radius: 16px; }

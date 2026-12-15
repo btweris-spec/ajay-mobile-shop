@@ -364,25 +364,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="unoworld" className="unoworld-section" aria-labelledby="unoworld-title">
-        <div className="section-head">
-          <p className="eyebrow"><span className="eyebrow-dot" /> FEATURED COLLECTION</p>
-          <h2 id="unoworld-title">UNOWORLD <span>Universal Support</span></h2>
-          <p className="section-sub">Universal Folders and Universal Glass — pick a collection to filter the catalog.</p>
-        </div>
-        <div className="collection-grid">
-          <button type="button" className={"collection-card" + (featuredCollection === "folders" ? " is-active" : "")} onClick={() => { setFeaturedCollection("folders"); setCategoryIndex(null); setBrandIndex(null); setQuery(""); scrollToContent(); }}>
-            <span className="collection-badge">UNOWORLD</span>
-            <strong>Universal Folders</strong>
-            <small>Folders & Combo folders for supported models</small>
-          </button>
-          <button type="button" className={"collection-card" + (featuredCollection === "glass" ? " is-active" : "")} onClick={() => { setFeaturedCollection("glass"); setCategoryIndex(null); setBrandIndex(null); setQuery(""); scrollToContent(); }}>
-            <span className="collection-badge">UNOWORLD</span>
-            <strong>Universal Glass</strong>
-            <small>Tempered Glass & OCA Glass for supported models</small>
-          </button>
-        </div>
-      </section>
+      
 
 
       
@@ -521,15 +503,7 @@ export default function Home() {
         )}
       </section>
 
-      <section id="about" className="about-section">
-          <div className="about-mark"><Store size={22} aria-hidden="true" /></div>
-          <div className="about-copy">
-            <p className="section-kicker">ABOUT THE SHOP</p>
-            <h2>Local service. Clear compatibility references.</h2>
-            <p>AJAY MOBILE SHOP is based in Raebareli, Uttar Pradesh. Use this catalog to browse mobile parts by category and brand, or search for a model and its equivalent devices.</p>
-            <a className="about-link" href="#contact">Visit or call the shop <ArrowRight size={16} aria-hidden="true" /></a>
-          </div>
-      </section>
+      
 
       <section id="contact" className="contact-section">
         <div className="contact-heading">
@@ -563,35 +537,67 @@ export default function Home() {
       </section>
 
 
-      <section className="community-feedback" aria-labelledby="feedback-title">
+      <section className="community-feedback" id="update-catalog" aria-labelledby="feedback-title">
         <div className="section-head">
-          <p className="eyebrow"><span className="eyebrow-dot" /> COMMUNITY VERIFIED CATALOG</p>
-          <h2 id="feedback-title">Know a Universal Compatibility? <span>Share it with us.</span></h2>
-          <p className="section-sub">Are you a shop owner or technician? Send us model updates with your name and shop details. Every verified entry is published directly to the live universal catalog.</p>
+          <p className="eyebrow"><span className="eyebrow-dot" /> SELLER UPDATE HUB</p>
+          <h2 id="feedback-title">Send Model Compatibility Update</h2>
+          <p className="section-sub">Shop owners can submit verified model compatibility directly to AJAY MOBILE SHOP on WhatsApp.</p>
         </div>
         <div className="feedback-grid">
           <div className="feedback-card">
-            <h3>Send Compatibility Update</h3>
-            <form action="https://formsubmit.co/btweris@gmail.com" method="POST" className="feedback-form">
-              <input type="hidden" name="_subject" value="AJAY MOBILE SHOP - New Universal Model Update" />
-              <input type="text" name="Your Name" placeholder="Your Name (e.g. Rahul)" required />
-              <input type="text" name="Shop Name & City" placeholder="Shop Name & City (e.g. Shyam Mobile, Raebareli)" required />
-              <input type="text" name="Model / Category" placeholder="Category & Model (e.g. Folder - Vivo Y21 / Universal A10)" required />
-              <input type="tel" name="WhatsApp Number" placeholder="Your WhatsApp Number" />
-              <textarea name="Compatibility Details" rows={3} placeholder="Exact compatible models, notes, or corrections..." required></textarea>
-              <button type="submit" className="button button-primary">Submit Model Update</button>
+            <form
+              className="feedback-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                const name = String(fd.get("name") || "").trim();
+                const shop = String(fd.get("shop") || "").trim();
+                const category = String(fd.get("category") || "").trim();
+                const model = String(fd.get("model") || "").trim();
+                const compatible = String(fd.get("compatible") || "").trim();
+                const phone = String(fd.get("phone") || "").trim();
+                const msg = [
+                  "*AJAY MOBILE SHOP — MODEL UPDATE*",
+                  "Seller: " + (name || "Ajay"),
+                  "Shop: " + (shop || "AJAY MOBILE SHOP, Raebareli"),
+                  "Category: " + category,
+                  "Model: " + model,
+                  "Compatible Models: " + compatible,
+                  "Seller Contact: " + (phone || shop.phone1),
+                ].join("\n");
+                window.open("https://wa.me/919651198682?text=" + encodeURIComponent(msg), "_blank", "noopener,noreferrer");
+              }}
+            >
+              <input name="name" type="text" placeholder="Seller Name — e.g. Ajay" required />
+              <input name="shop" type="text" placeholder="Shop Name — e.g. AJAY MOBILE SHOP, Raebareli" required />
+              <select name="category" defaultValue="FOLDER / DISPLAY / COMBO" required>
+                <option>FOLDER / DISPLAY / COMBO</option>
+                <option>TEMPERED / GLASS GUARD</option>
+                <option>TOUCH / OCA GLASS</option>
+                <option>DISPLAY CONNECTOR</option>
+                <option>BATTERY LIST</option>
+                <option>FRAME / MIDDLE FRAME</option>
+                <option>BACK COVER</option>
+                <option>POWER VOLUME FLEX</option>
+                <option>CHARGING SUB BOARD</option>
+                <option>SIM TRAY / CAMERA GLASS</option>
+              </select>
+              <input name="model" type="text" placeholder="Model — e.g. Vivo Y21 / 24 Folder" required />
+              <input name="compatible" type="text" placeholder="Compatible Models — e.g. Y21, Y21s, Y33s" required />
+              <input name="phone" type="tel" placeholder="Your WhatsApp Number — optional" />
+              <button type="submit" className="button button-primary">Send on WhatsApp →</button>
             </form>
           </div>
           <div className="feedback-card feedback-info-card">
-            <div className="feedback-badge">FAST TRACK UPDATE</div>
-            <h3>Direct WhatsApp / Call</h3>
-            <p>Want instant listing in the next catalog publish? Send a photo or model list directly to our official support line.</p>
+            <div className="feedback-badge">INSTANT WHATSAPP DELIVERY</div>
+            <h3>Direct Shop Support</h3>
+            <p>Submissions open WhatsApp pre-filled with your seller details and model list so AJAY MOBILE SHOP can verify and publish to the catalog.</p>
             <div className="feedback-actions">
               <a className="button button-primary" href="tel:9651198682">Call 9651198682</a>
               <a className="button button-quiet" href="tel:7992173502">Call 7992173502</a>
             </div>
             <div className="feedback-note">
-              <strong>Verification included:</strong> Every submission is reviewed against supplier sheets before publishing to the live catalog.
+              <strong>Format:</strong> Seller Name · Shop · Category · Model · Compatible Models · Contact.
             </div>
           </div>
         </div>
