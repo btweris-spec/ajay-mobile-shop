@@ -531,3 +531,55 @@ body, .site-shell { background: #ffffff !important; color: #0f172a !important; }
 .site-shell .button-primary { background: #1d35b8 !important; color: #ffffff !important; }
 .site-shell .button-quiet { background: #eef3ff !important; color: #1d35b8 !important; border-color: #c7d4ff !important; }
 .site-shell .whatsapp-banner { background: #16a34a !important; }
+
+.apk-download-section { max-width: 1200px; margin: 0 auto; padding: 48px 20px; }
+.apk-download-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px; border-radius: 16px; background: #eef3ff; border: 1px solid #c7d4ff; }
+.apk-download-copy { display: flex; flex-direction: column; gap: 4px; }
+.apk-download-copy strong { color: #0f172a; font-size: 17px; }
+.apk-download-copy small { color: #64748b; font-size: 12px; }
+@media (max-width: 640px) { .apk-download-card { flex-direction: column; align-items: stretch; text-align: center; } }
+
+.white-ui { background: #ffffff !important; color: #0f172a !important; min-height: 100vh; }
+.white-ui .site-header { background: #1d35b8; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+.white-ui .brand-lockup { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.white-ui .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: #fff; color: #1d35b8; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+.white-ui .brand-name { color: #fff; font-weight: 800; font-size: 18px; letter-spacing: .5px; }
+.white-ui .main-nav a { color: #fff; margin-left: 16px; text-decoration: none; font-size: 13px; font-weight: 600; }
+.white-ui .app-hero { background: #1d35b8; padding: 18px; color: #fff; border-radius: 0 0 18px 18px; }
+.white-ui .live-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 1px; opacity: .9; }
+.white-ui .dot { width: 8px; height: 8px; border-radius: 50%; background: #fcd34d; }
+.white-ui .dot.live { background: #86efac; }
+.white-ui .app-hero h1 { font-size: 24px; margin: 6px 0 2px; font-weight: 900; color: #fff; }
+.white-ui .hero-sub { color: #fcd34d; font-size: 10px; font-weight: 600; letter-spacing: .5px; }
+.white-ui .search-shell { display: flex; gap: 8px; background: #fff; border-radius: 12px; padding: 8px 12px; margin-top: 14px; }
+.white-ui .search-shell input { flex: 1; border: none; outline: none; font-size: 14px; color: #0f172a; background: transparent; }
+.white-ui .search-shell button { border: none; background: #eef3ff; color: #1d35b8; border-radius: 8px; padding: 6px 10px; font-weight: 700; }
+.white-ui .hero-actions-row { display: flex; gap: 10px; margin-top: 14px; }
+.white-ui .pill { flex: 1; text-align: center; padding: 11px; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 13px; }
+.white-ui .pill.green { background: #16a34a; color: #fff; }
+.white-ui .pill.soft { background: #fff; color: #1d35b8; border: 1px solid #c7d4ff; }
+.white-ui .pill.blue { background: #1d35b8; color: #fff; padding: 11px 14px; flex: 0 0 auto; }
+.white-ui .categories-section, .white-ui .support-section { padding: 18px 16px; max-width: 900px; margin: 0 auto; }
+.white-ui .categories-section h2, .white-ui .support-section h2 { font-size: 19px; color: #0f172a; margin: 4px 0 2px; font-weight: 800; }
+.white-ui .eyebrow { font-size: 11px; font-weight: 800; color: #b45309; letter-spacing: 1.2px; margin: 0; }
+.white-ui .section-sub { color: #64748b; font-size: 12px; margin: 2px 0 10px; }
+.white-ui .category-grid, .white-ui .brand-grid { display: grid; gap: 8px; }
+.white-ui .category-card { display: flex; align-items: center; gap: 12px; padding: 13px; background: #f7f8fc; border: 1px solid #e2e8f0; border-radius: 12px; text-align: left; cursor: pointer; width: 100%; }
+.white-ui .category-card:hover { border-color: #1d35b8; }
+.white-ui .cat-badge { width: 40px; height: 40px; border-radius: 10px; background: #eef3ff; color: #1d35b8; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; }
+.white-ui .cat-body { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.white-ui .cat-body strong { color: #0f172a; font-size: 14px; }
+.white-ui .cat-body small { color: #64748b; font-size: 11px; }
+.white-ui .cat-arrow { color: #1d35b8; font-weight: 900; font-size: 18px; }
+.white-ui .back-btn { background: #eef3ff; color: #1d35b8; border: none; padding: 8px 12px; border-radius: 10px; font-weight: 700; cursor: pointer; margin-bottom: 8px; }
+.white-ui .model-list { display: grid; gap: 6px; }
+.white-ui .model-card { padding: 12px; background: #f7f8fc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #0f172a; }
+.white-ui .model-card.exact { background: #eef3ff; border-color: #1d35b8; }
+.white-ui .model-card.exact span { font-weight: 800; }
+.white-ui .exact-tag { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #1d35b8; }
+.white-ui .model-card small { color: #64748b; font-size: 11px; }
+.white-ui .empty { color: #dc2626; font-size: 13px; }
+.white-ui .support-section { background: #f7f8fc; border: 1px solid #e2e8f0; border-radius: 14px; margin-bottom: 24px; }
+.white-ui .support-section strong { display: block; margin-top: 4px; font-size: 15px; }
+.white-ui .support-section p { color: #64748b; font-size: 12px; margin: 4px 0 12px; }
+.white-ui .support-row { display: flex; gap: 10px; flex-wrap: wrap; }
