@@ -4,14 +4,21 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  BatteryMedium,
+  Cable,
+  CheckCircle2,
   ChevronRight,
+  Clock3,
+  Layers3,
   MapPin,
   Phone,
   Search,
+  Shield,
   Smartphone,
   Store,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import catalog from "@/data/compatibility.json";
 import { normalizeText, searchCatalogEntries, searchTokens } from "@/lib/catalog-search";
 
@@ -25,6 +32,14 @@ type CatalogEntry = {
   brandIndex: number;
   model: string;
   modelIndex: number;
+};
+type LiveCatalogStatus = {
+  state: "checking" | "live" | "unavailable";
+  revision: number | null;
+  updatedAt: string | null;
+  categories: number | null;
+  brands: number | null;
+  rows: number | null;
 };
 
 const initialCatalog = catalog as Catalog;
@@ -68,6 +83,37 @@ function categoryDescription(categoryName: string) {
   return "Browse compatible parts by brand and model.";
 }
 
+function catalogCounts(value: Catalog) {
+  return {
+    categories: value.categories.length,
+    brands: value.categories.reduce((count, category) => count + category.brands.length, 0),
+    rows: value.categories.reduce((count, category) => count + category.brands.reduce((sum, brand) => sum + brand.models.length, 0), 0),
+  };
+}
+
+function displayCategoryOrder(categories: ModelCategory[]) {
+  const priorities = [
+    (name: string) => name.includes("battery"),
+    (name: string) => name.includes("back cover"),
+    (name: string) => name.includes("oca"),
+    (name: string) => name.includes("connector"),
+  ];
+  const ordered: number[] = [];
+  for (const matches of priorities) {
+    const index = categories.findIndex((category, categoryIndex) => !ordered.includes(categoryIndex) && matches(normalizeText(category.name)));
+    if (index >= 0) ordered.push(index);
+  }
+  categories.forEach((_, index) => { if (!ordered.includes(index)) ordered.push(index); });
+  return ordered;
+}
+
+function formatUpdatedAt(value: string | null) {
+  if (!value) return "Waiting for catalog server";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Timestamp unavailable";
+  return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
 function Highlight({ text, query }: { text: string; query: string }) {
   const terms = searchTokens(query);
   if (terms.length === 0) return <>{text}</>;
@@ -100,6 +146,10 @@ export default function Home() {
   const [categoryIndex, setCategoryIndex] = useState<number | null>(null);
   const [brandIndex, setBrandIndex] = useState<number | null>(null);
   const [query, setQuery] = useState("");
+  const [featuredCollection, setFeaturedCollection] = useState<"folders" | "glass" | null>(null);
+  const [liveCatalog, setLiveCatalog] = useState<LiveCatalogStatus>({
+    state: "checking", revision: null, updatedAt: null, categories: null, brands: null, rows: null,
+  });
   const revisionRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -110,20 +160,30 @@ export default function Home() {
       requestPending = true;
       try {
         const revisionResponse = await fetch("/api/catalog/revision", { cache: "no-store" });
-        if (!revisionResponse.ok) return;
-        const latest = await revisionResponse.json() as { revision: number };
+        if (!revisionResponse.ok) {
+          setLiveCatalog((current) => ({ ...current, state: "unavailable" }));
+          return;
+        }
+        const latest = await revisionResponse.json() as { revision: number; updatedAt: string };
         if (revisionRef.current !== latest.revision) {
           const catalogResponse = await fetch("/api/catalog", { cache: "no-store" });
-          if (!catalogResponse.ok) return;
+          if (!catalogResponse.ok) {
+            setLiveCatalog((current) => ({ ...current, state: "unavailable" }));
+            return;
+          }
           const snapshot = await catalogResponse.json() as { catalog: Catalog; revision: number };
           if (mounted) {
             setData(snapshot.catalog);
             setCategoryIndex((current) => current !== null && current < snapshot.catalog.categories.length ? current : null);
             revisionRef.current = snapshot.revision;
+            setLiveCatalog({ state: "live", revision: snapshot.revision, updatedAt: latest.updatedAt, ...catalogCounts(snapshot.catalog) });
           }
+        } else if (mounted) {
+          setLiveCatalog((current) => ({ ...current, state: "live", revision: latest.revision, updatedAt: latest.updatedAt }));
         }
       } catch {
         // Keep the last catalog available if the admin database is temporarily unreachable.
+        if (mounted) setLiveCatalog((current) => ({ ...current, state: "unavailable" }));
       } finally {
         requestPending = false;
       }
@@ -164,6 +224,7 @@ export default function Home() {
     setCategoryIndex(null);
     setBrandIndex(null);
     setQuery("");
+    setFeaturedCollection(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -186,6 +247,7 @@ export default function Home() {
       setBrandIndex(null);
     } else {
       setCategoryIndex(null);
+      if (featuredCollection) setFeaturedCollection(null);
     }
     setQuery("");
     scrollToContent();
@@ -204,11 +266,36 @@ export default function Home() {
     .map((brand, index) => ({ brand, index }))
     .filter(({ brand }) => brand.models.some(hasVisibleModel));
   const visibleModels = activeBrand?.models.filter((model) => !isCatalogHeading(model));
+  const featuredCategoryIndexes = featuredCollection === "folders"
+    ? data.categories.map((category, index) => ({ category, index })).filter(({ category }) => /folder|combo/i.test(category.name)).map(({ index }) => index)
+    : featuredCollection === "glass"
+      ? data.categories.map((category, index) => ({ category, index })).filter(({ category }) => /tempered|oca/i.test(category.name)).map(({ index }) => index)
+      : null;
+  const visibleCategoryIndexes = featuredCategoryIndexes ?? displayCategoryOrder(data.categories);
+  const popularBrands = useMemo(() => {
+    const groups = data.categories.flatMap((category) => category.brands.map((brand) => brand.name));
+    const priority = [/vivo|iqoo/i, /redmi|poco/i, /samsung/i, /realme|oppo/i];
+    const selected: string[] = [];
+    for (const matcher of priority) {
+      const match = groups.find((name) => matcher.test(name) && !selected.includes(name));
+      if (match) selected.push(match);
+    }
+    return selected;
+  }, [data]);
 
   function runShortcut(value: string) {
     setCategoryIndex(null);
     setBrandIndex(null);
+    setFeaturedCollection(null);
     setQuery(value);
+    scrollToContent();
+  }
+
+  function openCollection(collection: "folders" | "glass") {
+    setFeaturedCollection(collection);
+    setCategoryIndex(null);
+    setBrandIndex(null);
+    setQuery("");
     scrollToContent();
   }
 
@@ -222,6 +309,7 @@ export default function Home() {
         <nav className="main-nav" aria-label="Main navigation">
           <a href="#catalog-search">Search</a>
           <a href="#catalog" onClick={showHome}>Compatibility</a>
+          <a href="#unoworld">UNOWORLD</a>
           <a href="#about">About</a>
           <a href="#contact">Contact</a>
         </nav>
@@ -233,35 +321,50 @@ export default function Home() {
 
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <p className="eyebrow"><span className="eyebrow-dot" /> MOBILE PARTS COMPATIBILITY · RAEBARELI</p>
-          <h1 id="hero-title">
-            Find compatible parts <span>with confidence.</span>
-          </h1>
+          <p className="eyebrow"><span className="eyebrow-dot" /> WELCOME TO AJAY MOBILE SHOP · RAEBARELI</p>
+          <p className="hero-collection-label">FEATURED COLLECTION</p>
+          <h1 id="hero-title">UNOWORLD <span>Universal Support</span></h1>
           <p className="hero-description">
-            Search across categories, brands, and equivalent mobile models in one clear catalog.
+            Universal Folders <span className="hero-separator">·</span> Universal Glass. Browse the catalog to check recorded model compatibility.
           </p>
           <div className="hero-actions">
-            <a className="button button-primary" href="#catalog" onClick={showHome}>
-              Explore catalog <ArrowRight size={17} aria-hidden="true" />
+            <a className="button button-primary" href="#unoworld">
+              Explore UNOWORLD <ArrowRight size={17} aria-hidden="true" />
             </a>
             <a className="button button-quiet" href={`tel:${shop.phone1}`}>
               <Phone size={16} aria-hidden="true" /> Call {shop.phone1}
             </a>
           </div>
-          <div className="hero-note"><Store size={15} aria-hidden="true" /> Local mobile shop · Raebareli, Uttar Pradesh</div>
+          <div className="hero-note"><Store size={15} aria-hidden="true" /> Mobile spare parts · Raebareli, Uttar Pradesh</div>
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="device-card device-card-back"><span /><span /><span /></div>
-          <div className="device-card device-card-front">
-            <div className="device-camera" />
-            <div className="device-screen"><Smartphone size={44} strokeWidth={1.2} /></div>
-            <span className="device-caption">DEVICE COMPATIBILITY</span>
+        <div className="hero-art">
+          <div className="hero-product-card">
+            <Image className="hero-product-image" src="/sites/combosupport/icon.png" alt="Mobile screen assembly" width={180} height={180} priority />
+            <div className="hero-product-copy"><span>AJAY MOBILE SHOP</span><strong>Universal Support</strong><small>Universal Folders · Universal Glass</small></div>
           </div>
-          <div className="compatibility-badge"><span className="badge-check">✓</span><span><strong>Better fit</strong><small>Search by model</small></span></div>
         </div>
       </section>
+
+      <section id="unoworld" className="unoworld-section" aria-labelledby="unoworld-title">
+        <div className="section-head">
+          <p className="eyebrow"><span className="eyebrow-dot" /> FEATURED COLLECTION</p>
+          <h2 id="unoworld-title">UNOWORLD <span>Universal Support</span></h2>
+          <p className="section-sub">Universal Folders and Universal Glass — pick a collection to filter the catalog.</p>
+        </div>
+        <div className="collection-grid">
+          <button type="button" className={"collection-card" + (featuredCollection === "folders" ? " is-active" : "")} onClick={() => { setFeaturedCollection("folders"); setCategoryIndex(null); setBrandIndex(null); setQuery(""); scrollToContent(); }}>
+            <span className="collection-badge">UNOWORLD</span>
+            <strong>Universal Folders</strong>
+            <small>Folders & Combo folders for supported models</small>
+          </button>
+          <button type="button" className={"collection-card" + (featuredCollection === "glass" ? " is-active" : "")} onClick={() => { setFeaturedCollection("glass"); setCategoryIndex(null); setBrandIndex(null); setQuery(""); scrollToContent(); }}>
+            <span className="collection-badge">UNOWORLD</span>
+            <strong>Universal Glass</strong>
+            <small>Tempered Glass & OCA Glass for supported models</small>
+          </button>
+        </div>
+      </section>
+
 
       <section className="search-section" aria-label="Search compatibility catalog">
         <div className="search-intro">
@@ -413,7 +516,16 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="site-footer">
+      
+      <section className="status-panel" aria-label="Live website status">
+        <div className="status-item"><span className={"status-dot " + liveCatalog.state} /><span className="status-label">API</span><strong>{liveCatalog.state === "live" ? "Online" : liveCatalog.state === "checking" ? "Checking" : "Unavailable"}</strong></div>
+        <div className="status-item"><span className="status-label">Categories</span><strong>{liveCatalog.categories ?? "—"}</strong></div>
+        <div className="status-item"><span className="status-label">Brands</span><strong>{liveCatalog.brands ?? "—"}</strong></div>
+        <div className="status-item"><span className="status-label">Rows</span><strong>{liveCatalog.rows ?? "—"}</strong></div>
+        <div className="status-item"><span className="status-label">Last published</span><strong>{formatUpdatedAt(liveCatalog.updatedAt)}</strong></div>
+      </section>
+
+<footer className="site-footer">
         <a className="footer-brand" href="#top" onClick={showHome}>{shop.name}</a>
         <p>{shop.address}</p>
         <p className="footer-phones"><a href={`tel:${shop.phone1}`}>Primary Support · {shop.phone1}</a><a href={`tel:${shop.phone2}`}>Additional Support · {shop.phone2}</a></p>
