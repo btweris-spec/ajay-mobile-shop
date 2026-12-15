@@ -385,6 +385,24 @@ export default function Home() {
       </section>
 
 
+      
+      <section id="universal-hub" className="universal-hub" aria-labelledby="hub-title">
+        <div className="section-head">
+          <p className="eyebrow"><span className="eyebrow-dot" /> UNIVERSAL LIST 2027</p>
+          <h2 id="hub-title">Universal Parts Categories</h2>
+          <p className="section-sub">Fast category directory for Folders, Combo, Tempered Glass, OCA Glass, Batteries, Frames, Flex &amp; Sub Boards.</p>
+        </div>
+        <div className="hub-grid">
+          {["FOLDER / DISPLAY / COMBO", "TEMPERED / GLASS GUARD", "TOUCH / OCA GLASS", "DISPLAY CONNECTOR", "BATTERY LIST", "FRAME / MIDDLE FRAME", "BACK COVER", "POWER VOLUME FLEX", "CHARGING SUB BOARD", "SIM TRAY / CAMERA GLASS"].map((label, idx) => (
+            <a key={label} href="#catalog" className="hub-card" onClick={() => setQuery(label.split("/")[0].trim())}>
+              <span className="hub-num">0{idx + 1}</span>
+              <strong>{label}</strong>
+              <span className="hub-arrow">Browse →</span>
+            </a>
+          ))}
+        </div>
+      </section>
+
       <section className="search-section" aria-label="Search compatibility catalog">
         <div className="search-intro">
           <div>
@@ -544,7 +562,42 @@ export default function Home() {
         <div className="status-item"><span className="status-label">Last published</span><strong>{formatUpdatedAt(liveCatalog.updatedAt)}</strong></div>
       </section>
 
-<footer className="site-footer">
+
+      <section className="community-feedback" aria-labelledby="feedback-title">
+        <div className="section-head">
+          <p className="eyebrow"><span className="eyebrow-dot" /> COMMUNITY VERIFIED CATALOG</p>
+          <h2 id="feedback-title">Know a Universal Compatibility? <span>Share it with us.</span></h2>
+          <p className="section-sub">Are you a shop owner or technician? Send us model updates with your name and shop details. Every verified entry is published directly to the live universal catalog.</p>
+        </div>
+        <div className="feedback-grid">
+          <div className="feedback-card">
+            <h3>Send Compatibility Update</h3>
+            <form action="https://formsubmit.co/btweris@gmail.com" method="POST" className="feedback-form">
+              <input type="hidden" name="_subject" value="AJAY MOBILE SHOP - New Universal Model Update" />
+              <input type="text" name="Your Name" placeholder="Your Name (e.g. Rahul)" required />
+              <input type="text" name="Shop Name & City" placeholder="Shop Name & City (e.g. Shyam Mobile, Raebareli)" required />
+              <input type="text" name="Model / Category" placeholder="Category & Model (e.g. Folder - Vivo Y21 / Universal A10)" required />
+              <input type="tel" name="WhatsApp Number" placeholder="Your WhatsApp Number" />
+              <textarea name="Compatibility Details" rows={3} placeholder="Exact compatible models, notes, or corrections..." required></textarea>
+              <button type="submit" className="button button-primary">Submit Model Update</button>
+            </form>
+          </div>
+          <div className="feedback-card feedback-info-card">
+            <div className="feedback-badge">FAST TRACK UPDATE</div>
+            <h3>Direct WhatsApp / Call</h3>
+            <p>Want instant listing in the next catalog publish? Send a photo or model list directly to our official support line.</p>
+            <div className="feedback-actions">
+              <a className="button button-primary" href="tel:9651198682">Call 9651198682</a>
+              <a className="button button-quiet" href="tel:7992173502">Call 7992173502</a>
+            </div>
+            <div className="feedback-note">
+              <strong>Verification included:</strong> Every submission is reviewed against supplier sheets before publishing to the live catalog.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer className="site-footer">
         <a className="footer-brand" href="#top" onClick={showHome}>{shop.name}</a>
         <p>{shop.address}</p>
         <p className="footer-phones"><a href={`tel:${shop.phone1}`}>Primary Support · {shop.phone1}</a><a href={`tel:${shop.phone2}`}>Additional Support · {shop.phone2}</a></p>
