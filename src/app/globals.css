@@ -583,3 +583,91 @@ body, .site-shell { background: #ffffff !important; color: #0f172a !important; }
 .white-ui .support-section strong { display: block; margin-top: 4px; font-size: 15px; }
 .white-ui .support-section p { color: #64748b; font-size: 12px; margin: 4px 0 12px; }
 .white-ui .support-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Classic typography system */
+:root {
+  --font-display: "Georgia", "Times New Roman", serif;
+  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --ink: #0f172a;
+  --ink-soft: #475569;
+  --paper: #ffffff;
+  --paper-soft: #f8fafc;
+  --line: #e2e8f0;
+  --brand: #1d35b8;
+  --gold: #b45309;
+}
+
+.white-ui, .white-ui * {
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.white-ui .app-hero h1,
+.white-ui .categories-section h2,
+.white-ui .support-section h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.white-ui .app-hero h1 { font-size: 28px; line-height: 1.15; }
+.white-ui .categories-section h2, .white-ui .support-section h2 { font-size: 22px; line-height: 1.25; }
+
+.white-ui .brand-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-size: 19px;
+}
+
+.white-ui .hero-sub {
+  font-family: var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fcd34d;
+}
+
+.white-ui .eyebrow {
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+}
+
+.white-ui .section-sub {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.white-ui .cat-body strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.white-ui .cat-body small {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  letter-spacing: 0.01em;
+}
+
+.white-ui .model-card {
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.white-ui .model-card strong { font-weight: 700; }
+.white-ui .exact-tag { font-size: 9.5px; letter-spacing: 0.14em; }
+.white-ui .empty { font-size: 13px; font-weight: 500; }
+
+.white-ui .support-section strong { font-family: var(--font-display); font-size: 17px; letter-spacing: 0.01em; }
+.white-ui .support-section p { font-size: 12.5px; line-height: 1.55; }
+
+.white-ui .pill { font-size: 13px; letter-spacing: 0.02em; }
+.white-ui .live-pill { letter-spacing: 0.16em; font-size: 9.5px; }
+.white-ui input, .white-ui button { font-family: var(--font-ui); }
+.white-ui .search-shell input { font-size: 14px; }
