@@ -483,3 +483,12 @@ button { color: inherit; }
 .status-dot.unavailable { background: #e5484d; }
 .status-dot.checking { background: #d4af37; }
 @media (max-width: 640px) { .unoworld-section { padding: 40px 16px; } .status-panel { padding: 14px 16px; gap: 10px 18px; } }
+
+.whatsapp-banner { display: flex; align-items: center; gap: 14px; padding: 14px 20px; background: linear-gradient(90deg, #075e54 0%, #128c7e 50%, #25d366 100%); color: #fff; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,0.15); }
+.whatsapp-banner:hover { filter: brightness(1.08); }
+.whatsapp-banner-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,0.18); flex-shrink: 0; }
+.whatsapp-banner-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.whatsapp-banner-title { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
+.whatsapp-banner-sub { font-size: 12px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.whatsapp-banner-cta { padding: 9px 18px; border-radius: 999px; background: #fff; color: #075e54; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; flex-shrink: 0; }
+@media (max-width: 640px) { .whatsapp-banner { padding: 12px 14px; gap: 10px; } .whatsapp-banner-icon { width: 34px; height: 34px; } .whatsapp-banner-title { font-size: 11px; } .whatsapp-banner-sub { font-size: 10px; } .whatsapp-banner-cta { padding: 7px 12px; font-size: 10px; } }
