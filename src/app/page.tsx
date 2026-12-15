@@ -563,7 +563,7 @@ export default function Home() {
                   "Category: " + category,
                   "Model: " + model,
                   "Compatible Models: " + compatible,
-                  "Seller Contact: " + (phone || shop.phone1),
+                  "Seller Contact: " + (phone || "9651198682"),
                 ].join("\n");
                 window.open("https://wa.me/919651198682?text=" + encodeURIComponent(msg), "_blank", "noopener,noreferrer");
               }}
