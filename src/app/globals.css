@@ -519,3 +519,15 @@ button { color: inherit; }
 .site-shell > section .section-sub { max-width: 560px; }
 .hub-card { padding: 16px 14px; border-radius: 14px; }
 .feedback-card { padding: 20px; border-radius: 16px; }
+
+/* White UI restoration */
+body, .site-shell { background: #ffffff !important; color: #0f172a !important; }
+.site-shell .hero, .site-shell .unoworld-section, .site-shell .status-panel { background: #ffffff !important; color: #0f172a !important; }
+.site-shell .collection-card, .site-shell .hub-card, .site-shell .feedback-card { background: #f7f8fc !important; color: #0f172a !important; border-color: #e2e8f0 !important; }
+.site-shell .hero-collection-label, .site-shell .eyebrow { color: #1d35b8 !important; }
+.site-shell h1, .site-shell h2, .site-shell strong { color: #0f172a !important; }
+.site-shell h1 span, .site-shell h2 span { color: #1d35b8 !important; }
+.site-shell .section-sub, .site-shell .hero-description { color: #64748b !important; }
+.site-shell .button-primary { background: #1d35b8 !important; color: #ffffff !important; }
+.site-shell .button-quiet { background: #eef3ff !important; color: #1d35b8 !important; border-color: #c7d4ff !important; }
+.site-shell .whatsapp-banner { background: #16a34a !important; }
