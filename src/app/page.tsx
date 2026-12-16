@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import catalog from "@/data/compatibility.json";
 
 type ModelBrand = { name: string; models: string[] };
@@ -159,7 +160,7 @@ export default function Home() {
     <main className="site-shell white-ui">
       <header className="site-header">
         <a className="brand-lockup" href="#top" onClick={goHome}>
-          <span className="brand-mark"><strong>A</strong></span>
+          <Image src="/prime-logo.png" alt="PRIME SUPPORT" width={36} height={36} className="brand-logo" />
           <span className="brand-name">AJAY MOBILE SHOP</span>
         </a>
         <nav className="main-nav">
@@ -197,6 +198,9 @@ export default function Home() {
         </div>
         <div className="hero-actions-row" style={{marginTop:"10px"}}>
           <a className="pill insta" href={SHOP.instagram} target="_blank" rel="noopener noreferrer">Instagram · @prime_support_official</a>
+        </div>
+        <div className="hero-banner">
+          <Image src="/ajay-banner.png" alt="AJAY MOBILE SHOP — Universal Combo Models" width={1280} height={720} className="hero-banner-img" priority />
         </div>
       </section>
 
