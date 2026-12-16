@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import catalog from "@/data/compatibility.json";
-import { searchCatalogEntries } from "@/lib/catalog-search";
 
 type ModelBrand = { name: string; models: string[] };
 type ModelCategory = { name: string; brands: ModelBrand[] };
@@ -16,27 +15,47 @@ const SHOP = {
   whatsapp: "https://chat.whatsapp.com/JtZi1mf9amRApWXluBZsTz?s=cl&p=a&iam=2",
 };
 
-function scoreModel(m: string, q: string): number {
-  const ml = m.toLowerCase().trim();
+function tokenMatch(hay: string, q: string): boolean {
+  if (!q) return false;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp("(^|[^a-z0-9])" + escaped + "($|[^a-z0-9])", "i");
+  return re.test(hay);
+}
+
+function scoreModel(model: string, q: string): number {
+  const ml = model.toLowerCase().trim();
   const ql = q.toLowerCase().trim();
+  if (!ql) return -1;
   if (ml === ql) return 0;
-  if (ml.startsWith(ql)) return 1;
+  if (tokenMatch(ml, ql)) return 1;
   if (ml.includes(ql)) return 2;
   return -1;
 }
 
-function HighlightMatch({ text, query }: { text: string; query: string }) {
+function HighlightMatch({ text, query, exact }: { text: string; query: string; exact?: boolean }) {
   const q = query.trim();
   if (!q) return <span>{text}</span>;
-  const lower = text.toLowerCase();
-  const ql = q.toLowerCase();
-  const idx = lower.indexOf(ql);
-  if (idx < 0) return <span>{text}</span>;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(escaped, "gi");
+  const parts: (string | { hit: string })[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    parts.push({ hit: m[0] });
+    last = m.index + m[0].length;
+    if (m.index === re.lastIndex) re.lastIndex++;
+  }
+  if (last < text.length) parts.push(text.slice(last));
   return (
     <span>
-      {text.slice(0, idx)}
-      <span className="match-hl">{text.slice(idx, idx + q.length)}</span>
-      {text.slice(idx + q.length)}
+      {parts.map((p, i) =>
+        typeof p === "string" ? (
+          <span key={i}>{p}</span>
+        ) : (
+          <span key={i} className={exact ? "match-hl exact" : "match-hl"}>{p.hit}</span>
+        )
+      )}
     </span>
   );
 }
@@ -79,11 +98,11 @@ export default function Home() {
     if (!activeBrand) return [];
     const q = query.trim();
     if (!q) return activeBrand.models;
-    const scored = activeBrand.models
+    return activeBrand.models
       .map((m, idx) => ({ m, idx, score: scoreModel(m, q) }))
       .filter(x => x.score >= 0)
-      .sort((a, b) => a.score - b.score || a.idx - b.idx);
-    return scored.map(x => x.m);
+      .sort((a, b) => a.score - b.score || a.idx - b.idx)
+      .map(x => x.m);
   }, [activeBrand, query]);
 
   const globalHits = useMemo(() => {
@@ -91,21 +110,26 @@ export default function Home() {
     const flat: { category: string; brand: string; model: string }[] = [];
     for (const c of data.categories) {
       for (const b of c.brands) {
-        for (const m of b.models) {
-          flat.push({ category: c.name, brand: b.name, model: m });
-        }
+        for (const m of b.models) flat.push({ category: c.name, brand: b.name, model: m });
       }
     }
     const q = query.trim().toLowerCase();
-    const exact: typeof flat = [];
-    const partial: typeof flat = [];
-    for (const e of flat) {
-      const ml = e.model.toLowerCase();
-      if (ml === q || ml.startsWith(q + " ") || ml.startsWith(q + "-")) exact.push(e);
-      else if (ml.includes(q) || e.brand.toLowerCase().includes(q) || e.category.toLowerCase().includes(q)) partial.push(e);
-    }
-    return [...exact, ...partial].slice(0, 60);
+    return flat
+      .map((e, idx) => {
+        const sc = scoreModel(e.model, q);
+        const brandHit = e.brand.toLowerCase().includes(q) ? 3 : -1;
+        const catHit = e.category.toLowerCase().includes(q) ? 4 : -1;
+        const best = Math.min(...[sc, brandHit, catHit].filter(x => x >= 0));
+        return { e, idx, score: Number.isFinite(best) ? best : -1 };
+      })
+      .filter(x => x.score >= 0)
+      .sort((a, b) => a.score - b.score || a.idx - b.idx)
+      .map(x => x.e)
+      .slice(0, 60);
   }, [data, query, activeCategory]);
+
+  const topModel = activeBrand ? filteredModels[0] : globalHits[0]?.model;
+  const topMeta = activeBrand ? null : globalHits[0];
 
   const goHome = () => { setCategoryIndex(null); setBrandIndex(null); setQuery(""); };
   const openCategory = (i: number) => { setCategoryIndex(i); setBrandIndex(null); setQuery(""); };
@@ -120,6 +144,7 @@ export default function Home() {
         </a>
         <nav className="main-nav">
           <a href="#top" onClick={goHome}>Home</a>
+          <a href="/admin">Admin</a>
           <a href="#support">Support</a>
         </nav>
       </header>
@@ -143,16 +168,18 @@ export default function Home() {
         </div>
         {query.trim() && (
           <div className="top-result-preview">
-            {(activeBrand ? filteredModels : globalHits.map(h => h.model)).length === 0 ? (
+            {!topModel ? (
               <div className="top-empty">No verified match for &quot;{query}&quot;</div>
             ) : (
               <>
                 <div className="top-result-label">TOP MATCH</div>
                 <div className="top-result-card">
-                  <HighlightMatch text={activeBrand ? filteredModels[0] : globalHits[0].model} query={query} />
-                  {!activeBrand && globalHits[0] && (
-                    <small>{globalHits[0].category} · {globalHits[0].brand}</small>
-                  )}
+                  <HighlightMatch
+                    text={topModel}
+                    query={query}
+                    exact={topModel.trim().toLowerCase() === query.trim().toLowerCase()}
+                  />
+                  {topMeta && <small>{topMeta.category} · {topMeta.brand}</small>}
                 </div>
               </>
             )}
@@ -172,7 +199,7 @@ export default function Home() {
           <div className="category-grid">
             {data.categories.map((cat, i) => (
               <button key={cat.name} className="category-card" onClick={() => openCategory(i)}>
-                <span className="cat-badge">{cat.name.slice(0, 2).toUpperCase()}</span>
+                <span className="cat-badge">{String(i + 1)}.</span>
                 <span className="cat-body">
                   <strong>{cat.name}</strong>
                   <small>{cat.brands.length} brands · {cat.brands.reduce((a, b) => a + b.models.length, 0)} models</small>
@@ -215,7 +242,7 @@ export default function Home() {
               return (
                 <div key={i} className={isExact ? "model-card exact" : "model-card"}>
                   {isExact && <span className="exact-tag">EXACT MATCH</span>}
-                  <HighlightMatch text={m} query={query} />
+                  <HighlightMatch text={m} query={query} exact={isExact} />
                 </div>
               );
             })}
@@ -229,12 +256,16 @@ export default function Home() {
           <p className="section-sub">{globalHits.length} matches for &quot;{query}&quot;</p>
           <div className="model-list">
             {globalHits.length === 0 && <p className="empty">No verified match for &quot;{query}&quot;</p>}
-            {globalHits.map((h, i) => (
-              <div key={i} className="model-card">
-                <strong>{h.model}</strong>
-                <small>{h.category} · {h.brand}</small>
-              </div>
-            ))}
+            {globalHits.map((h, i) => {
+              const isExact = h.model.trim().toLowerCase() === query.trim().toLowerCase();
+              return (
+                <div key={i} className={isExact ? "model-card exact" : "model-card"}>
+                  {isExact && <span className="exact-tag">EXACT MATCH</span>}
+                  <HighlightMatch text={h.model} query={query} exact={isExact} />
+                  <small>{h.category} · {h.brand}</small>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
