@@ -14,6 +14,7 @@ const SHOP = {
   phone1: "9651198682",
   phone2: "7992173502",
   whatsapp: "https://chat.whatsapp.com/JtZi1mf9amRApWXluBZsTz?s=cl&p=a&iam=2",
+  instagram: "https://instagram.com/unoworld_ofc",
 };
 
 function norm(s: string) {

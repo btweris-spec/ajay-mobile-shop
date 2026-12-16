@@ -702,3 +702,5 @@ body, .site-shell { background: #ffffff !important; color: #0f172a !important; }
 .white-ui .top-result-card { font-size: 15px; font-weight: 700; color: #0f172a; line-height: 1.45; }
 .white-ui .top-result-card small { display: block; font-size: 11px; font-weight: 500; color: #64748b; margin-top: 2px; }
 .white-ui .top-empty { font-size: 13px; color: #dc2626; font-weight: 600; }
+
+.white-ui .pill.insta { background: linear-gradient(90deg, #f58529, #dd2a7b, #8134af); color: #ffffff; font-weight: 700; }
