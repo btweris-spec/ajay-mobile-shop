@@ -141,6 +141,23 @@ export default function Home() {
           />
           {query && <button onClick={() => setQuery("")}>Clear</button>}
         </div>
+        {query.trim() && (
+          <div className="top-result-preview">
+            {(activeBrand ? filteredModels : globalHits.map(h => h.model)).length === 0 ? (
+              <div className="top-empty">No verified match for &quot;{query}&quot;</div>
+            ) : (
+              <>
+                <div className="top-result-label">TOP MATCH</div>
+                <div className="top-result-card">
+                  <HighlightMatch text={activeBrand ? filteredModels[0] : globalHits[0].model} query={query} />
+                  {!activeBrand && globalHits[0] && (
+                    <small>{globalHits[0].category} · {globalHits[0].brand}</small>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
         <div className="hero-actions-row">
           <a className="pill green" href={SHOP.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp Channel</a>
           <a className="pill soft" href="/api/app/latest" download>Download APK</a>

@@ -680,3 +680,9 @@ body, .site-shell { background: #ffffff !important; color: #0f172a !important; }
   border-radius: 4px;
 }
 .white-ui .model-card.exact .match-hl { background: #15803d; }
+
+.white-ui .top-result-preview { margin-top: 12px; background: #ffffff; border-radius: 12px; padding: 12px; border: 1px solid #e2e8f0; }
+.white-ui .top-result-label { font-size: 10px; font-weight: 800; letter-spacing: 1.2px; color: #16a34a; margin-bottom: 6px; }
+.white-ui .top-result-card { font-size: 15px; font-weight: 700; color: #0f172a; line-height: 1.45; }
+.white-ui .top-result-card small { display: block; font-size: 11px; font-weight: 500; color: #64748b; margin-top: 2px; }
+.white-ui .top-empty { font-size: 13px; color: #dc2626; font-weight: 600; }
