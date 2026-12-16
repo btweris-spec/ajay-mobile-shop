@@ -6,7 +6,7 @@ import catalog from "@/data/compatibility.json";
 type ModelBrand = { name: string; models: string[] };
 type ModelCategory = { name: string; brands: ModelBrand[] };
 type Catalog = { categories: ModelCategory[] };
-type Hit = { category: string; brand: string; model: string; score: number };
+type Hit = { category: string; brand: string; model: string; score: number; prio?: number };
 
 const SHOP = {
   name: "AJAY MOBILE SHOP",
