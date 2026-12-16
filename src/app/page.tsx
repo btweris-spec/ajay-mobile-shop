@@ -16,6 +16,31 @@ const SHOP = {
   whatsapp: "https://chat.whatsapp.com/JtZi1mf9amRApWXluBZsTz?s=cl&p=a&iam=2",
 };
 
+function scoreModel(m: string, q: string): number {
+  const ml = m.toLowerCase().trim();
+  const ql = q.toLowerCase().trim();
+  if (ml === ql) return 0;
+  if (ml.startsWith(ql)) return 1;
+  if (ml.includes(ql)) return 2;
+  return -1;
+}
+
+function HighlightMatch({ text, query }: { text: string; query: string }) {
+  const q = query.trim();
+  if (!q) return <span>{text}</span>;
+  const lower = text.toLowerCase();
+  const ql = q.toLowerCase();
+  const idx = lower.indexOf(ql);
+  if (idx < 0) return <span>{text}</span>;
+  return (
+    <span>
+      {text.slice(0, idx)}
+      <span className="match-hl">{text.slice(idx, idx + q.length)}</span>
+      {text.slice(idx + q.length)}
+    </span>
+  );
+}
+
 export default function Home() {
   const [data, setData] = useState<Catalog>(catalog as Catalog);
   const [categoryIndex, setCategoryIndex] = useState<number | null>(null);
@@ -52,16 +77,13 @@ export default function Home() {
 
   const filteredModels = useMemo(() => {
     if (!activeBrand) return [];
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return activeBrand.models;
-    const exact: string[] = [];
-    const partial: string[] = [];
-    for (const m of activeBrand.models) {
-      const ml = m.toLowerCase();
-      if (ml === q || ml.startsWith(q + " ") || ml.startsWith(q + "-") || ml.startsWith(q + "(")) exact.push(m);
-      else if (ml.includes(q)) partial.push(m);
-    }
-    return [...exact, ...partial];
+    const scored = activeBrand.models
+      .map((m, idx) => ({ m, idx, score: scoreModel(m, q) }))
+      .filter(x => x.score >= 0)
+      .sort((a, b) => a.score - b.score || a.idx - b.idx);
+    return scored.map(x => x.m);
   }, [activeBrand, query]);
 
   const globalHits = useMemo(() => {
@@ -176,7 +198,7 @@ export default function Home() {
               return (
                 <div key={i} className={isExact ? "model-card exact" : "model-card"}>
                   {isExact && <span className="exact-tag">EXACT MATCH</span>}
-                  <span>{m}</span>
+                  <HighlightMatch text={m} query={query} />
                 </div>
               );
             })}

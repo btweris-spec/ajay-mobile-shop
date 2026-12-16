@@ -671,3 +671,12 @@ body, .site-shell { background: #ffffff !important; color: #0f172a !important; }
 .white-ui .live-pill { letter-spacing: 0.16em; font-size: 9.5px; }
 .white-ui input, .white-ui button { font-family: var(--font-ui); }
 .white-ui .search-shell input { font-size: 14px; }
+
+.white-ui .match-hl {
+  background: #16a34a;
+  color: #ffffff;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.white-ui .model-card.exact .match-hl { background: #15803d; }
