@@ -280,6 +280,9 @@ export default function Home() {
             Download APK
           </a>
         </div>
+        <div className="hero-actions-row" style={{marginTop:"10px"}}>
+          <a className="pill insta" href={SHOP.instagram} target="_blank" rel="noopener noreferrer">Instagram · @unoworld_ofc</a>
+        </div>
       </section>
 
       {!activeCategory && !query.trim() && (
@@ -447,6 +450,9 @@ export default function Home() {
           <a className="pill blue" href={`tel:${SHOP.phone2}`}>
             {SHOP.phone2}
           </a>
+        </div>
+        <div className="support-row" style={{marginTop:"10px"}}>
+          <a className="pill insta" href={SHOP.instagram} target="_blank" rel="noopener noreferrer">Follow @unoworld_ofc</a>
         </div>
       </section>
     </main>
