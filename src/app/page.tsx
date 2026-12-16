@@ -67,6 +67,23 @@ function scoreString(hay: string, q: string, terms: string[]): number {
   return -1;
 }
 
+function categoryPriority(catName: string, ql: string): number {
+  const c = catName.toLowerCase();
+  if ((ql.includes("folder") || ql.includes("combo") || ql.includes("display")) && c.includes("folder")) return 0;
+  if ((ql.includes("tempered") || ql.includes("glass") || ql.includes("guard")) && c.includes("tempered")) return 0;
+  if ((ql.includes("oca") || ql.includes("touch")) && (c.includes("oca") || c.includes("touch"))) return 0;
+  if (ql.includes("battery") && c.includes("battery")) return 0;
+  if (ql.includes("connector") && c.includes("connector")) return 0;
+  if (ql.includes("frame") && c.includes("frame")) return 0;
+  if (ql.includes("back") && c.includes("back")) return 0;
+  if (ql.includes("flex") && c.includes("flex")) return 0;
+  if (ql.includes("sub") && c.includes("sub")) return 0;
+  if (ql.includes("sim") && c.includes("sim")) return 0;
+  if (ql.includes("camera") && c.includes("camera")) return 0;
+  if (c.includes("folder")) return 1;
+  return 2;
+}
+
 function searchGlobal(cat: Catalog, query: string): Hit[] {
   const q = norm(query);
   if (!q) return [];
@@ -78,12 +95,12 @@ function searchGlobal(cat: Catalog, query: string): Hit[] {
       for (const m of b.models) {
         const hay = `${c.name} ${b.name} ${m}`;
         const sc = scoreString(hay, q, terms);
-        if (sc >= 0) hits.push({ category: c.name, brand: b.name, model: m, score: sc });
+        if (sc >= 0) hits.push({ category: c.name, brand: b.name, model: m, score: sc, prio: categoryPriority(c.name, q) });
       }
     }
   }
 
-  hits.sort((a, b) => a.score - b.score || a.model.length - b.model.length);
+  hits.sort((a, b) => (a.prio ?? 2) - (b.prio ?? 2) || a.score - b.score || a.model.length - b.model.length);
   return hits.slice(0, 100);
 }
 
