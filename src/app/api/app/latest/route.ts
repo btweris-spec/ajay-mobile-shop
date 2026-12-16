@@ -54,5 +54,7 @@ export async function GET(req: Request) {
   const cr = upstream.headers.get("content-range");
   if (cr) headers.set("Content-Range", cr);
 
-  return new NextResponse(upstream.body, { status: upstream.status, headers });
+  const buf = await upstream.arrayBuffer();
+  headers.set("Content-Length", String(buf.byteLength));
+  return new NextResponse(buf, { status: 200, headers });
 }
