@@ -199,11 +199,6 @@ export default function Home() {
         <div className="hero-actions-row" style={{marginTop:"10px"}}>
           <a className="pill insta" href={SHOP.instagram} target="_blank" rel="noopener noreferrer">Instagram · @prime_support_official</a>
         </div>
-        <div className="quick-cats">
-          {["Folder", "Tempered Glass", "OCA Glass", "Battery", "Back Cover", "Display Connector", "Frame", "Power Flex", "Sub Board", "Sim Tray", "Camera Glass"].map(label => (
-            <button key={label} className="quick-cat" onClick={() => setQuery(label)}>{label}</button>
-          ))}
-        </div>
       </section>
 
       {!activeCategory && !query.trim() && (
