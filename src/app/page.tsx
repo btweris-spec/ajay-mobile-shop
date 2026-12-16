@@ -199,14 +199,10 @@ export default function Home() {
         <div className="hero-actions-row" style={{marginTop:"10px"}}>
           <a className="pill insta" href={SHOP.instagram} target="_blank" rel="noopener noreferrer">Instagram · @prime_support_official</a>
         </div>
-        <div className="hero-banner">
-          <Image src="/interface1.png" alt="AJAY MOBILE SHOP — Universal Combo Models" width={1280} height={720} className="hero-banner-img" priority />
-        </div>
-        <div className="hero-banner">
-          <Image src="/interface2.png" alt="AJAY MOBILE SHOP — Mobile Parts Search" width={1280} height={720} className="hero-banner-img" />
-        </div>
-        <div className="hero-banner">
-          <Image src="/interface3.png" alt="AJAY MOBILE SHOP — Universal Support" width={1280} height={720} className="hero-banner-img" />
+        <div className="quick-cats">
+          {["Folder", "Tempered Glass", "OCA Glass", "Battery", "Back Cover", "Display Connector", "Frame", "Power Flex", "Sub Board", "Sim Tray", "Camera Glass"].map(label => (
+            <button key={label} className="quick-cat" onClick={() => setQuery(label)}>{label}</button>
+          ))}
         </div>
       </section>
 

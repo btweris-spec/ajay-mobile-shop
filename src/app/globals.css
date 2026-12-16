@@ -717,3 +717,7 @@ body, .site-shell { background: #ffffff !important; color: #0f172a !important; }
 .white-ui .hero-banner { margin-top: 14px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
 .white-ui .hero-banner-img { width: 100%; height: auto; display: block; object-fit: cover; }
 .white-ui .brand-logo { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; }
+
+.white-ui .quick-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.white-ui .quick-cat { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.white-ui .quick-cat:hover { background: #ffffff; color: #1d35b8; }
