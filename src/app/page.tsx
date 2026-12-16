@@ -160,7 +160,7 @@ export default function Home() {
     <main className="site-shell white-ui">
       <header className="site-header">
         <a className="brand-lockup" href="#top" onClick={goHome}>
-          <Image src="/prime-logo.png" alt="PRIME SUPPORT" width={36} height={36} className="brand-logo" />
+          <span className="brand-mark"><strong>A</strong></span>
           <span className="brand-name">AJAY MOBILE SHOP</span>
         </a>
         <nav className="main-nav">
@@ -200,7 +200,13 @@ export default function Home() {
           <a className="pill insta" href={SHOP.instagram} target="_blank" rel="noopener noreferrer">Instagram · @prime_support_official</a>
         </div>
         <div className="hero-banner">
-          <Image src="/ajay-banner.png" alt="AJAY MOBILE SHOP — Universal Combo Models" width={1280} height={720} className="hero-banner-img" priority />
+          <Image src="/interface1.png" alt="AJAY MOBILE SHOP — Universal Combo Models" width={1280} height={720} className="hero-banner-img" priority />
+        </div>
+        <div className="hero-banner">
+          <Image src="/interface2.png" alt="AJAY MOBILE SHOP — Mobile Parts Search" width={1280} height={720} className="hero-banner-img" />
+        </div>
+        <div className="hero-banner">
+          <Image src="/interface3.png" alt="AJAY MOBILE SHOP — Universal Support" width={1280} height={720} className="hero-banner-img" />
         </div>
       </section>
 
