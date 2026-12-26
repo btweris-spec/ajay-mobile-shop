@@ -1,408 +1,331 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {useEffect,useMemo,useRef,useState,type FormEvent,type ChangeEvent} from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { searchAdminCatalog, type AdminCatalogEntry } from "@/lib/admin-catalog";
 import {
-  ArrowDownToLine,
-  Boxes,
-  Check,
-  ChevronRight,
-  CircleAlert,
-  LogOut,
-  Pencil,
-  Plus,
-  Search,
-  ShieldCheck,
-  Smartphone,
-  Trash2,
-  Upload,
-  X,
+  ArrowLeft, ArrowUpRight, Check, CheckCircle2, ChevronRight, CircleAlert, Clock3,
+  DatabaseBackup, Download, Eye, EyeOff, FolderOpen, Layers3, ListChecks, LogOut,
+  Pencil, Plus, RefreshCw, Search, ShieldCheck, Smartphone, Trash2, Upload, X
 } from "lucide-react";
-import type { Catalog, CatalogSnapshot } from "@/lib/catalog-db";
+import {searchAdminCatalog, type AdminCatalogEntry} from "@/lib/admin-catalog";
+import {isPending,SOON,withoutShopLabels} from "@/lib/catalog-clean";
+import type {CatalogSnapshot} from "@/lib/catalog-db";
+import type {SyncStatus} from "@/lib/catalog-feed";
+import "./panel.css";
 
-function countCatalog(catalog: Catalog) {
-  const brands = catalog.categories.reduce((sum, category) => sum + category.brands.length, 0);
-  const models = catalog.categories.reduce((sum, category) => sum + category.brands.reduce((brandSum, brand) => brandSum + brand.models.length, 0), 0);
-  return { categories: catalog.categories.length, brands, models };
+type Snapshot=CatalogSnapshot & {sync?:SyncStatus};
+type Op="addCategory"|"addBrand"|"renameCategory"|"renameBrand"|"deleteCategory"|"deleteBrand"|"add"|"edit"|"delete"|"restore";
+type Editor={op:Op;category:number;brand:number;row:number;value:string;original:string;file?:File};
+const titles:Record<Op,string>={
+  addCategory:"Add category",addBrand:"Add brand group",renameCategory:"Rename category",renameBrand:"Rename brand group",
+  deleteCategory:"Delete category",deleteBrand:"Delete brand group",add:"Add models",edit:"Edit model",delete:"Delete model",restore:"Restore backup"
+};
+const label=(s:string)=>s.replace(/^\d+\s*\.\s*/,"");
+const when=(s?:string|null)=>s?new Date(s).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit",second:"2-digit",timeZone:"Asia/Kolkata"}):"Waiting for first check";
+const err=(e:unknown)=>e instanceof Error?e.message:"Please try again.";
+async function request(path:string,init?:RequestInit) {
+  const res=await fetch("/api/admin/"+path,{cache:"no-store",...init});
+  const data=await res.json();
+  if(!res.ok) throw new Error(data.error||"Could not complete the request.");
+  return data as Snapshot;
 }
 
-export default function AdminDashboard() {
-  const [authenticated, setAuthenticated] = useState(false);
-  const [checking, setChecking] = useState(true);
-  const [password, setPassword] = useState("");
-  const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [search, setSearch] = useState("");
-  const [categoryIndex, setCategoryIndex] = useState(0);
-  const [brandIndex, setBrandIndex] = useState(0);
-  const [bulkModels, setBulkModels] = useState("");
-  const [newCategory, setNewCategory] = useState("");
-  const [newBrand, setNewBrand] = useState("");
-  const [editingModel, setEditingModel] = useState<AdminCatalogEntry | null>(null);
-  const [editingText, setEditingText] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const backupInputRef = useRef<HTMLInputElement>(null);
-
-  const category = catalog?.categories[categoryIndex];
-  const brand = category?.brands[brandIndex];
-  const counts = catalog ? countCatalog(catalog) : { categories: 0, brands: 0, models: 0 };
-  const filteredModels = useMemo(() => catalog ? searchAdminCatalog(catalog, search) : [], [catalog, search]);
-
-  useEffect(() => {
-    let mounted = true;
-    fetch("/api/admin/catalog", { cache: "no-store" })
-      .then(async (response) => {
-        if (response.status === 401) return null;
-        if (!response.ok) throw new Error("Admin service is unavailable.");
-        return (await response.json()) as CatalogSnapshot;
-      })
-      .then((snapshot) => {
-        if (!mounted) return;
-        if (snapshot) {
-          setCatalog(snapshot.catalog);
-          setRevision(snapshot.revision);
-          setAuthenticated(true);
+export default function AdminDashboard(){
+  const [snap,setSnap]=useState<Snapshot|null>(null);
+  const [checking,setChecking]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [info,setInfo]=useState("");
+  const [password,setPassword]=useState("");
+  const [reveal,setReveal]=useState(false);
+  const [ci,setCi]=useState(0);
+  const [bi,setBi]=useState(0);
+  const [query,setQuery]=useState("");
+  const [editor,setEditor]=useState<Editor|null>(null);
+  const [conflict,setConflict]=useState(false);
+  const [limit,setLimit]=useState(30);
+  const file=useRef<HTMLInputElement>(null);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const cat=snap?.catalog.categories[ci],group=cat?.brands[bi];
+  const counts=useMemo(()=>{
+    const categories=snap?.catalog.categories??[];
+    const groups=categories.flatMap(c=>c.brands);
+    const models=groups.flatMap(b=>b.models);
+    return [categories.length,groups.length,models.filter(x=>!isPending(x)).length,groups.filter(b=>!b.models.length||b.models.some(isPending)).length];
+  },[snap?.catalog]);
+  const searching=!!query.trim();
+  const items=useMemo<AdminCatalogEntry[]>(()=>{
+    if(!snap) return [];
+    if(searching) return searchAdminCatalog(snap.catalog,query,100000);
+    if(!group||!cat) return [];
+    return group.models.map((model,modelIndex)=>({model,modelIndex,categoryIndex:ci,brandIndex:bi,category:cat.name,brand:group.name}));
+  },[snap,searching,query,group,cat,ci,bi]);
+  useEffect(()=>{
+    let disposed=false;
+    fetch("/api/admin/catalog",{cache:"no-store"}).then(async res=>{
+      if(res.status===401) return;
+      if(!res.ok) throw new Error("Catalog unavailable. Try again in a moment.");
+      const data=await res.json();
+      if(!disposed) setSnap(data);
+    }).catch(e=>{if(!disposed)setError(err(e));}).finally(()=>{if(!disposed)setChecking(false);});
+    return ()=>{disposed=true;};
+  },[]);
+  const revision=snap?.revision;
+  const editing=!!editor;
+  useEffect(()=>{
+    if(!revision || editing || busy) return;
+    let disposed=false;
+    const poll=async()=>{
+      if(document.hidden) return;
+      try {
+        const res=await fetch("/api/catalog/revision",{cache:"no-store"});
+        if(!res.ok) return;
+        const data=await res.json();
+        if(data.revision!==revision){
+          const latest=await request("catalog");
+          if(!disposed) {setSnap(latest);setInfo("Catalog updated.");}
+        } else if(!disposed) {
+          setSnap(prev=>prev?.sync?{...prev,sync:{...prev.sync,checkedAt:data.lastSourceCheck,successAt:data.lastSourceSuccess,
+            error:data.autoSync && data.lastSourceCheck && !data.sourceAvailable?"Source unavailable. Your saved catalog is still live.":null}}:prev);
         }
-        setChecking(false);
-      })
-      .catch(() => {
-        if (!mounted) return;
-        setError("Admin service is unavailable. Check database and authentication setup.");
-        setChecking(false);
-      });
-    return () => { mounted = false; };
-  }, []);
+      }catch{/* Keep the last confirmed version. */}
+    };
+    const timer=setInterval(poll,15000);
+    document.addEventListener("visibilitychange",poll);
+    return ()=>{disposed=true;clearInterval(timer);document.removeEventListener("visibilitychange",poll);};
+  },[revision,editing,busy]);
+  useEffect(()=>{
+    if(editing && !dialog.current?.open) dialog.current?.showModal();
+    function back(){
+      if(editing){
+        if(busy || (editor?.value!==editor?.original && !confirm("Discard unsaved changes?"))){
+          history.pushState({primeEditor:true},"");
+          return;
+        }
+        setEditor(null);setError("");setConflict(false);
+      } else if(!history.state?.primeSearch) {setQuery("");setLimit(30);}
+    }
+    function before(event:BeforeUnloadEvent){
+      if(editor && editor.value!==editor.original){event.preventDefault();event.returnValue=true;}
+    }
+    window.addEventListener("popstate",back);
+    window.addEventListener("beforeunload",before);
+    return ()=>{window.removeEventListener("popstate",back);window.removeEventListener("beforeunload",before);};
+  },[editor,editing,busy]);
 
-  async function loadCatalog() {
-    const response = await fetch("/api/admin/catalog", { cache: "no-store" });
-    if (!response.ok) throw new Error("Could not load the catalog.");
-    const snapshot = (await response.json()) as CatalogSnapshot;
-    setCatalog(snapshot.catalog);
-    setRevision(snapshot.revision);
-    setAuthenticated(true);
+  async function login(e:FormEvent){
+    e.preventDefault();setBusy(true);setError("");
+    try{
+      await request("login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
+      setPassword("");setReveal(false);setSnap(await request("catalog"));
+    }catch(e){setError(err(e));}finally{setBusy(false);}
   }
-
-  async function handleLogin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setSaving(true);
+  async function logout(){
+    setBusy(true);
+    try{
+      await request("logout",{method:"POST"});
+      setSnap(null);setCi(0);setBi(0);setQuery("");setError("");setInfo("");
+      if(history.state?.primeSearch) history.back();
+    }catch(e){setError(err(e));}finally{setBusy(false);}
+  }
+  async function checkNow(){
+    setBusy(true);setError("");setInfo("");
+    try{
+      const result=await request("sync",{method:"POST"});
+      setSnap(result);
+      if(!result.sync?.error) setInfo(result.revision===revision?"Checked just now. No new models.":"Latest changes published to the website and app.");
+    }catch(e){setError(err(e));}finally{setBusy(false);}
+  }
+  function updateSearch(value:string){
+    if(value.trim()&&!searching) history.pushState({primeSearch:true},"");
+    if(!value.trim()&&searching && history.state?.primeSearch) history.back();
+    setQuery(value);setLimit(30);
+  }
+  function open(op:Op,entry?:AdminCatalogEntry,backup?:File){
+    const value=op==="edit"?entry?.model??"":op==="renameCategory"?cat?.name??"":op==="renameBrand"?group?.name??"":"";
+    setError("");setInfo("");setConflict(false);
+    history.pushState({primeEditor:true,primeSearch:searching},"");
+    setEditor({op,category:entry?.categoryIndex??ci,brand:entry?.brandIndex??bi,row:entry?.modelIndex??0,original:value,value,file:backup});
+  }
+  function dismiss(saved=false){
+    if(!saved && editor && editor.value!==editor.original && !confirm("Discard unsaved changes?"))return;
+    dialog.current?.close();
+    setEditor(null);setConflict(false);setError("");
+    if(history.state?.primeEditor) history.back();
+  }
+  function choose(e:ChangeEvent<HTMLInputElement>){
+    const backup=e.target.files?.[0];e.target.value="";
+    if(!backup) return;
+    if(backup.size>10485760 || !backup.size) return setError("Choose a non-empty SQLite backup up to 10 MB.");
+    open("restore",undefined,backup);
+  }
+  async function save(e:FormEvent){
+    e.preventDefault();
+    if(!snap||!editor||busy)return;
+    setBusy(true);setError("");setInfo("");
     try {
-      const response = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      if (!response.ok) {
-        const result = await response.json() as { error?: string };
-        throw new Error(result.error || "Sign-in failed.");
+      const {op,category,brand,row}=editor;
+      const catalog=structuredClone(snap.catalog);
+      const cats=catalog.categories;
+      const c=cats[category],b=c?.brands[brand];
+      const name=editor.value.trim();
+      let targetC=ci,targetB=bi;
+      const checkName=(names:{name:string}[],except=-1)=>{
+        if(!name||name.length>160||isPending(name))throw new Error("Enter a name of up to 160 characters.");
+        if(names.some((n,i)=>i!==except && label(n.name).toLowerCase()===label(name).toLowerCase()))throw new Error("This name already exists.");
+      };
+      switch(op){
+        case "addCategory": checkName(cats);targetC=cats.push({name,brands:[]})-1;targetB=0;break;
+        case "addBrand": checkName(c.brands);targetB=c.brands.push({name,models:[]})-1;break;
+        case "renameCategory":checkName(cats,category);c.name=name;break;
+        case "renameBrand":checkName(c.brands,brand);b.name=name;break;
+        case "deleteCategory":cats.splice(category,1);targetC=Math.max(0,category-1);targetB=0;break;
+        case "deleteBrand":c.brands.splice(brand,1);targetB=Math.max(0,brand-1);break;
+        case "delete":b.models.splice(row,1);break;
+        case "edit":{
+          const clean=withoutShopLabels(name);
+          b.models[row]=isPending(clean)?SOON:clean;break;
+        }
+        case "add":{
+          const seen=new Set(b.models.map(x=>x.toLowerCase()));
+          const lines=name.split(/\r?\n/).filter(x=>x.trim()).map(withoutShopLabels).map(x=>isPending(x)?SOON:x)
+            .filter(x=>{if(seen.has(x.toLowerCase()))return false;seen.add(x.toLowerCase());return true;});
+          if(!lines.length)throw new Error("Enter at least one new model.");
+          const end=b.models.indexOf(SOON);
+          b.models.splice(end<0?b.models.length:end,0,...lines);
+          break;
+        }
       }
-      setPassword("");
-      await loadCatalog();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sign-in failed.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function publish(nextCatalog: Catalog, successMessage = "Saved and published") {
-    setCatalog(nextCatalog);
-    setError("");
-    setMessage("Saving changes…");
-    setSaving(true);
-    try {
-      const response = await fetch("/api/admin/catalog", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ catalog: nextCatalog }),
-      });
-      if (response.status === 401) {
-        setAuthenticated(false);
-        throw new Error("Your admin session expired. Sign in again to publish.");
+      let result:Snapshot;
+      if(op==="restore"){
+        await request("backup",{method:"POST",headers:{"Content-Type":"application/vnd.sqlite3"},body:editor.file});
+        result=await request("catalog");targetC=0;targetB=0;
+      }else{
+        const res=await fetch("/api/admin/catalog",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({catalog,revision:snap.revision})});
+        if(res.status===409){
+          setConflict(true);
+          throw new Error("New data arrived while you were editing. Copy your text and reload before saving.");
+        }
+        const body=await res.json();
+        if(!res.ok)throw new Error(body.error||"Save failed.");
+        result=body;
       }
-      if (!response.ok) {
-        const result = await response.json() as { error?: string };
-        throw new Error(result.error || "Could not publish catalog changes.");
-      }
-      const snapshot = (await response.json()) as CatalogSnapshot;
-      setCatalog(snapshot.catalog);
-      setRevision(snapshot.revision);
-      setMessage(successMessage);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not publish catalog changes.");
-      setMessage("Changes are not published");
-    } finally {
-      setSaving(false);
-    }
+      setSnap(result);setCi(targetC);setBi(targetB);
+      if(op==="add")setLimit(Math.max(30,b.models.length));
+      if(op==="restore") {setLimit(30);setQuery("");}
+      setInfo(op==="restore"?"Backup restored.": "Saved to the website and app.");
+      dismiss(true);
+    }catch(e){setError(err(e));}finally{setBusy(false);}
   }
 
-  async function logout() {
-    await fetch("/api/admin/logout", { method: "POST" });
-    setAuthenticated(false);
-    setCatalog(null);
-  }
-
-  async function restoreBackup(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    if (!file) return;
-    event.currentTarget.value = "";
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Backup file must be 10 MB or smaller.");
-      return;
-    }
-    if (!window.confirm(`Restore “${file.name}”? This replaces the current catalog with the selected backup.`)) return;
-    setError("");
-    setMessage("Restoring backup…");
-    setSaving(true);
-    try {
-      const response = await fetch("/api/admin/backup", {
-        method: "POST",
-        headers: { "Content-Type": "application/vnd.sqlite3" },
-        body: file,
-      });
-      if (response.status === 401) {
-        setAuthenticated(false);
-        throw new Error("Your admin session expired. Sign in again to restore.");
-      }
-      if (!response.ok) {
-        const result = await response.json() as { error?: string };
-        throw new Error(result.error || "Could not restore this backup.");
-      }
-      const snapshot = await response.json() as CatalogSnapshot;
-      setCatalog(snapshot.catalog);
-      setRevision(snapshot.revision);
-      setSearch("");
-      setCategoryIndex(0);
-      setBrandIndex(0);
-      setMessage("Backup restored and published");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not restore this backup.");
-      setMessage("");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function addCategory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = newCategory.trim();
-    if (!catalog || !name) return;
-    const next = { ...catalog, categories: [...catalog.categories, { name, brands: [] }] };
-    setCategoryIndex(next.categories.length - 1);
-    setBrandIndex(0);
-    setNewCategory("");
-    void publish(next, "Category added and published");
-  }
-
-  function renameCategory() {
-    if (!catalog || !category) return;
-    const name = window.prompt("Rename category", category.name)?.trim();
-    if (!name || name === category.name) return;
-    const categories = [...catalog.categories];
-    categories[categoryIndex] = { ...category, name };
-    void publish({ ...catalog, categories }, "Category renamed and published");
-  }
-
-  function deleteCategory() {
-    if (!catalog || !category || !window.confirm(`Delete “${category.name}” and all its brand groups and models?`)) return;
-    const categories = catalog.categories.filter((_, index) => index !== categoryIndex);
-    setCategoryIndex(Math.max(0, categoryIndex - 1));
-    setBrandIndex(0);
-    void publish({ ...catalog, categories }, "Category deleted and published");
-  }
-
-  function addBrand(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = newBrand.trim();
-    if (!catalog || !category || !name) return;
-    const categories = [...catalog.categories];
-    const brands = [...category.brands, { name, models: [] }];
-    categories[categoryIndex] = { ...category, brands };
-    setBrandIndex(brands.length - 1);
-    setNewBrand("");
-    void publish({ ...catalog, categories }, "Brand group added and published");
-  }
-
-  function renameBrand() {
-    if (!catalog || !category || !brand) return;
-    const name = window.prompt("Rename brand group", brand.name)?.trim();
-    if (!name || name === brand.name) return;
-    const categories = [...catalog.categories];
-    const brands = [...category.brands];
-    brands[brandIndex] = { ...brand, name };
-    categories[categoryIndex] = { ...category, brands };
-    void publish({ ...catalog, categories }, "Brand group renamed and published");
-  }
-
-  function deleteBrand() {
-    if (!catalog || !category || !brand || !window.confirm(`Delete “${brand.name}” and its ${brand.models.length} model rows?`)) return;
-    const categories = [...catalog.categories];
-    const brands = category.brands.filter((_, index) => index !== brandIndex);
-    categories[categoryIndex] = { ...category, brands };
-    setBrandIndex(Math.max(0, brandIndex - 1));
-    void publish({ ...catalog, categories }, "Brand group deleted and published");
-  }
-
-  function addBulkModels(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!catalog || !category || !brand) return;
-    const models = bulkModels.split(/\r?\n/).filter((model) => model.trim().length > 0);
-    if (!models.length) return;
-    const categories = [...catalog.categories];
-    const brands = [...category.brands];
-    brands[brandIndex] = { ...brand, models: [...brand.models, ...models] };
-    categories[categoryIndex] = { ...category, brands };
-    setBulkModels("");
-    void publish({ ...catalog, categories }, `${models.length} model${models.length === 1 ? "" : "s"} added and published`);
-  }
-
-  function saveModel(categoryPath: number, brandPath: number, modelPath: number, value: string) {
-    if (!catalog) return;
-    const categories = [...catalog.categories];
-    const targetCategory = categories[categoryPath];
-    const brands = [...targetCategory.brands];
-    const targetBrand = brands[brandPath];
-    const models = [...targetBrand.models];
-    models[modelPath] = value;
-    brands[brandPath] = { ...targetBrand, models };
-    categories[categoryPath] = { ...targetCategory, brands };
-    setEditingModel(null);
-    void publish({ ...catalog, categories }, "Model updated and published");
-  }
-
-  function deleteModel(categoryPath: number, brandPath: number, modelPath: number) {
-    if (!catalog || !window.confirm("Delete this catalog row?")) return;
-    const categories = [...catalog.categories];
-    const targetCategory = categories[categoryPath];
-    const brands = [...targetCategory.brands];
-    const targetBrand = brands[brandPath];
-    const models = targetBrand.models.filter((_, index) => index !== modelPath);
-    brands[brandPath] = { ...targetBrand, models };
-    categories[categoryPath] = { ...targetCategory, brands };
-    void publish({ ...catalog, categories }, "Model deleted and published");
-  }
-
-  function addBlankModelRow() {
-    if (!catalog || !category || !brand) return;
-    const categories = [...catalog.categories];
-    const brands = [...category.brands];
-    brands[brandIndex] = { ...brand, models: [...brand.models, ""] };
-    categories[categoryIndex] = { ...category, brands };
-    void publish({ ...catalog, categories }, "Blank numbered row added and published");
-  }
-
-  if (checking) return <main className="admin-screen"><div className="admin-loading">Loading secure admin…</div></main>;
-
-  if (!authenticated) {
-    return (
-      <main className="admin-screen">
-        <section className="admin-login-card" aria-labelledby="admin-login-title">
-          <div className="admin-login-mark"><ShieldCheck size={24} aria-hidden="true" /></div>
-          <p className="admin-kicker">AJAY MOBILE SHOP</p>
-          <h1 id="admin-login-title">Secure admin sign in</h1>
-          <p className="admin-muted">Sign in to manage and publish the compatibility catalog.</p>
-          <form className="admin-login-form" onSubmit={handleLogin}>
-            <label htmlFor="admin-password">Admin password</label>
-            <input id="admin-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
-            {error && <p className="admin-error" role="alert">{error}</p>}
-            <button type="submit" className="admin-primary-button" disabled={saving}>{saving ? "Signing in…" : "Sign in"}</button>
-          </form>
-          <Link className="admin-back-link" href="/">← Return to storefront</Link>
-        </section>
-      </main>
-    );
-  }
-
-  if (!catalog) return <main className="admin-screen"><p className="admin-error">Could not load catalog data.</p></main>;
-
-  const allModels = category && brand ? brand.models : [];
-
-  return (
-    <main className="admin-screen">
-      <div className="admin-app">
-        <header className="admin-topbar">
-          <Link className="admin-brand" href="/" aria-label="AJAY MOBILE SHOP storefront"><span><Smartphone size={20} /></span><strong>AJAY MOBILE SHOP</strong><small>ADMIN</small></Link>
-          <div className="admin-top-actions">
-            <a className="admin-utility-button" href="/api/admin/backup"><ArrowDownToLine size={16} /> <span>Download backup</span></a>
-            <button className="admin-utility-button" type="button" onClick={() => backupInputRef.current?.click()} disabled={saving}><Upload size={16} /> <span>Restore backup</span></button>
-            <input ref={backupInputRef} type="file" accept=".sqlite,.db,application/vnd.sqlite3" onChange={restoreBackup} hidden aria-label="Choose catalog backup" />
-            <button className="admin-utility-button" type="button" onClick={logout}><LogOut size={16} /> <span>Sign out</span></button>
-          </div>
-        </header>
-
-        <section className="admin-heading-row">
-          <div><p className="admin-kicker">CATALOG CONTROL</p><h1>Catalog administration</h1><p className="admin-muted">Edit the live parts catalog. Every save is stored and published immediately.</p></div>
-          <button type="button" className="admin-publish-button" onClick={() => void publish(catalog)} disabled={saving}><Upload size={16} /> {saving ? "Publishing…" : "Publish changes"}</button>
-        </section>
-
-        <section className="admin-stats" aria-label="Catalog totals">
-          <div><span>Categories</span><strong>{counts.categories}</strong></div>
-          <div><span>Brand groups</span><strong>{counts.brands}</strong></div>
-          <div><span>Model rows</span><strong>{counts.models.toLocaleString("en-IN")}</strong></div>
-          <div className="admin-status"><span>Database revision</span><strong>#{revision}</strong><small>{message || "Saved catalog is live"}</small></div>
-        </section>
-
-        {error && <div className="admin-notice admin-notice-error" role="alert"><CircleAlert size={17} />{error}</div>}
-        {message && !error && <div className="admin-notice" role="status"><Check size={17} />{message}</div>}
-
-        <div className="admin-workspace">
-          <aside className="admin-sidebar">
-            <div className="admin-panel-heading"><div><p className="admin-kicker">STRUCTURE</p><h2>Categories</h2></div><Boxes size={18} /></div>
-            <form className="admin-add-row" onSubmit={addCategory}><input aria-label="New category name" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="New category name" /><button type="submit" aria-label="Add category" disabled={!newCategory.trim() || saving}><Plus size={17} /></button></form>
-            <div className="admin-category-list">
-              {catalog.categories.map((item, index) => (
-                <button className={`admin-category-item${index === categoryIndex && !search ? " selected" : ""}`} key={`${item.name}-${index}`} type="button" onClick={() => { setCategoryIndex(index); setBrandIndex(0); setSearch(""); setEditingModel(null); }}>
-                  <span><strong>{item.name.replace(/^\s*\d+\.?\s*/, "")}</strong><small>{item.brands.length} brand groups</small></span><ChevronRight size={16} />
-                </button>
-              ))}
-            </div>
-            {category && <div className="admin-structure-actions"><button type="button" onClick={renameCategory}><Pencil size={14} /> Rename</button><button type="button" onClick={deleteCategory}><Trash2 size={14} /> Delete</button></div>}
-          </aside>
-
-          <section className="admin-main-panel">
-            <div className="admin-toolbar">
-              <label className="admin-search"><Search size={18} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search categories, brands or models" /><button type="button" aria-label="Clear catalog search" onClick={() => setSearch("")} hidden={!search}><X size={16} /></button></label>
-              <span className="admin-search-count">{search ? `${filteredModels.length}${filteredModels.length === 200 ? "+" : ""} matches` : "Search all catalog entries"}</span>
-            </div>
-
-            {search ? (
-              <div className="admin-search-results">
-                {filteredModels.length ? filteredModels.map((entry) => (
-                  <article className="admin-search-result" key={`${entry.categoryIndex}-${entry.brandIndex}-${entry.modelIndex}`}>
-                  <div><small>{entry.category} · {entry.brand}</small><p>{entry.model}</p></div>
-                    <button type="button" onClick={() => { setCategoryIndex(entry.categoryIndex); setBrandIndex(entry.brandIndex); setSearch(""); setEditingModel({ ...entry }); setEditingText(entry.model); }} aria-label={`Edit ${entry.model}`}><Pencil size={16} /></button>
-                  </article>
-                )) : <div className="admin-empty"><Search size={23} /><strong>No catalog matches</strong><span>Try a shorter model or brand name.</span></div>}
-              </div>
-            ) : (
-              <>
-                {category && <div className="admin-content-heading"><div><p className="admin-kicker">SELECTED CATEGORY</p><h2>{category.name}</h2></div><span>{category.brands.length} groups</span></div>}
-                {category && <div className="admin-brand-tools"><div className="admin-brand-tabs" role="tablist" aria-label="Brand groups">{category.brands.map((item, index) => <button key={`${item.name}-${index}`} role="tab" aria-selected={index === brandIndex} className={index === brandIndex ? "selected" : ""} type="button" onClick={() => { setBrandIndex(index); setEditingModel(null); }}>{item.name}</button>)}</div><form className="admin-add-brand" onSubmit={addBrand}><input aria-label="New brand group name" value={newBrand} onChange={(event) => setNewBrand(event.target.value)} placeholder="Add brand group" /><button type="submit" aria-label="Add brand group" disabled={!newBrand.trim() || saving}><Plus size={16} /></button></form></div>}
-                {brand && <div className="admin-selected-brand"><div><span>BRAND GROUP</span><strong>{brand.name}</strong></div><div className="admin-structure-actions"><button type="button" onClick={renameBrand}><Pencil size={14} /> Rename</button><button type="button" onClick={deleteBrand}><Trash2 size={14} /> Delete</button></div></div>}
-
-                {brand && <form className="admin-bulk-form" onSubmit={addBulkModels}><label htmlFor="bulk-models">Add model rows</label><p>Paste one catalog row per line. Empty pasted lines are skipped; existing blank catalog rows remain unchanged.</p><textarea id="bulk-models" value={bulkModels} onChange={(event) => setBulkModels(event.target.value)} rows={4} placeholder={'Model 24 compatibility…\nModel 25 compatibility…'} /><div><span>{bulkModels.split(/\r?\n/).filter((line) => line.trim()).length} rows ready</span><button type="submit" className="admin-primary-button" disabled={!bulkModels.trim() || saving}><Plus size={16} /> Add rows</button></div></form>}
-
-                {brand && <div className="admin-model-heading"><h3>Model entries <span>{allModels.length}</span></h3><button type="button" onClick={addBlankModelRow} disabled={saving}><Plus size={15} /> Add blank row</button></div>}
-                {brand && <div className="admin-model-list">
-                  {brand.models.map((model, index) => {
-                    const isEditing = editingModel?.categoryIndex === categoryIndex && editingModel.brandIndex === brandIndex && editingModel.modelIndex === index;
-                    return <article className={`admin-model-row${!model.trim() ? " blank" : ""}`} key={`model-${index}`}>
-                      <span className="admin-row-number">{index + 1}</span>
-                      {isEditing ? <div className="admin-inline-editor"><textarea aria-label={`Edit row ${index + 1}`} value={editingText} onChange={(event) => setEditingText(event.target.value)} rows={3} /><div><button type="button" onClick={() => setEditingModel(null)}>Cancel</button><button type="button" className="admin-inline-save" onClick={() => saveModel(categoryIndex, brandIndex, index, editingText)} disabled={saving}><Check size={15} /> Save row</button></div></div> : <p>{model.trim() ? model : <span>Blank numbered entry</span>}</p>}
-                      {!isEditing && <div className="admin-row-actions"><button type="button" aria-label={`Edit row ${index + 1}`} onClick={() => { setEditingModel({ categoryIndex, brandIndex, modelIndex: index, category: category.name, brand: brand.name, model }); setEditingText(model); }}><Pencil size={15} /></button><button type="button" aria-label={`Delete row ${index + 1}`} onClick={() => deleteModel(categoryIndex, brandIndex, index)}><Trash2 size={15} /></button></div>}
-                    </article>;
-                  })}
-                  {!brand.models.length && <div className="admin-empty"><Smartphone size={23} /><strong>No model rows in this group</strong><span>Paste model rows above to begin.</span></div>}
-                </div>}
-              </>
-            )}
-          </section>
-        </div>
-        <footer className="admin-footer"><ShieldCheck size={15} /> Private admin session · Changes publish from the database without a redeploy.</footer>
+  const mark=<Image src="/prime.png" width={40} height={40} unoptimized alt=""/>;
+  if(checking)return <main className="pa pa-center"><p>Opening catalog…</p></main>;
+  if(!snap)return <main className="pa pa-center">
+    <section className="pa-login">
+      <div className="pa-art">{mark}<span>PRIME SUPPORT</span><ShieldCheck/></div>
+      <div className="pa-pad">
+        <h1>Admin sign in</h1>
+        <p>Manage the parts catalog for Ajay Mobile Shop and Prime Support.</p>
+        <form onSubmit={login}>
+          <label htmlFor="admin-password">Admin password</label>
+          <div className="pa-password"><input id="admin-password" name="password" type={reveal?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/>
+            <button type="button" aria-label={reveal?"Hide password":"Show password"} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff/>:<Eye/>}</button></div>
+          {error&&<p role="alert">{error}</p>}
+          <button className="pa-primary" disabled={busy}>{busy?"Signing in…":"Sign in"}<ChevronRight/></button>
+        </form>
+        <Link href="/" className="pa-to-store"><ArrowLeft/>Back to catalog</Link>
       </div>
-    </main>
-  );
+    </section>
+  </main>;
+
+  const sync=snap.sync;
+  const target=snap.catalog.categories[editor?.category??ci];
+  const selected=target?.brands[editor?.brand??bi];
+  const del=editor?.op.startsWith("delete");
+  const restore=editor?.op==="restore";
+  const stats=[["Categories",FolderOpen],["Brand groups",Layers3],["Live entries",ListChecks],["Pending groups",Clock3]] as const;
+  return <main className="pa">
+    <header className="pa-head"><div className="pa-wrap">
+      <Link href="/" className="pa-logo">{mark}<span>Prime Support<small>Catalog admin</small></span></Link>
+      <div className="pa-buttons">
+        <Link href="/" title="View catalog" aria-label="View catalog"><ArrowUpRight/><span>View catalog</span></Link>
+        <a href="/api/admin/backup" aria-label="Download backup" title="Download backup"><Download/><span>Backup</span></a>
+        <button aria-label="Restore backup" title="Restore backup" onClick={()=>file.current?.click()} disabled={busy}><Upload/><span>Restore</span></button>
+        <input type="file" hidden ref={file} onChange={choose} accept=".sqlite,.db,application/vnd.sqlite3" aria-label="Choose backup"/>
+        <button aria-label="Sign out" title="Sign out" onClick={logout} disabled={busy}><LogOut/><span>Sign out</span></button>
+      </div>
+    </div></header>
+    <div className="pa-wrap">
+      <section className="pa-hero">
+        <div><div className="pa-eyebrow"><i className={sync?.successAt&&!sync.error?"ok":""}/>{sync?.automatic?"Auto sync · "+sync.intervalSeconds+"s":"Manual sync"}</div>
+        <h1>Catalog manager</h1><p>Combo Support · {sync?.successAt?"Checked "+when(sync.successAt):"Waiting for first check"}</p></div>
+        <button className="pa-sync" onClick={checkNow} disabled={busy}><RefreshCw/> {busy?"Checking…":"Sync now"}</button>
+      </section>
+      <section className="pa-stats">{stats.map(([name,Icon],i)=><div key={name}><Icon/><span>{name}</span><strong>{counts[i].toLocaleString("en-IN")}</strong></div>)}</section>
+      {sync?.error&&<p className="pa-note warn"><CircleAlert/>{sync.error}</p>}
+      {!!sync?.changes?.conflicts&&<p className="pa-note warn"><CircleAlert/>{sync.changes.conflicts} conflicting source changes skipped to keep your edits.</p>}
+      {error&&!editor?<p className="pa-note" role="alert"><CircleAlert/>{error}</p>:info&&<p className="pa-note" role="status"><CheckCircle2/>{info}</p>}
+      <div className="pa-layout">
+        <aside className="pa-side">
+          <div className="pa-row"><h2>Categories</h2><button aria-label="Add category" onClick={()=>open("addCategory")}><Plus/></button></div>
+          {snap.catalog.categories.map((c,i)=><button className="pa-link" aria-current={!searching && ci===i} key={i} onClick={()=>{setCi(i);setBi(0);setLimit(30);updateSearch("");}}>
+            <span>{label(c.name)}</span><small>{c.brands.length}</small>
+          </button>)}
+        </aside>
+        <section className="pa-panel">
+          <div className="pa-search"><Search/><input type="text" maxLength={96} aria-label="Search catalog" value={query} placeholder="Find any model, brand or part" onChange={e=>updateSearch(e.target.value)}/>
+            {!!query&&<button aria-label="Clear search" onClick={()=>updateSearch("")}><X/></button>}</div>
+          {!searching&&<div className="pa-groups">
+            {([true,false] as const).map(isCategory=>{
+              const name=isCategory?"Category":"Brand group";
+              const list=isCategory?snap.catalog.categories:cat?.brands??[];
+              return <div key={name} className="pa-group">
+                <div className="pa-row"><label htmlFor={"pa-"+name.replace(" ","")}>{name}</label>
+                  <div className="pa-actions">
+                    <button aria-label={"Add "+name.toLowerCase()} onClick={()=>open(isCategory?"addCategory":"addBrand")} disabled={!isCategory&&!cat}><Plus/></button>
+                    <button aria-label={"Rename "+name.toLowerCase()} onClick={()=>open(isCategory?"renameCategory":"renameBrand")} disabled={!list.length}><Pencil/></button>
+                    <button aria-label={"Delete "+name.toLowerCase()} onClick={()=>open(isCategory?"deleteCategory":"deleteBrand")} disabled={!list.length}><Trash2/></button>
+                  </div>
+                </div>
+                <select id={"pa-"+name.replace(" ","")} value={isCategory?ci:bi} disabled={!list.length} onChange={e=>{const i=Number(e.target.value);if(isCategory){setCi(i);setBi(0);}else setBi(i);setLimit(30);}}>
+                  {!list.length&&<option value={0}>No {isCategory?"categories":"brand groups"}</option>}
+                  {list.map((item,i)=><option key={i} value={i}>{isCategory?label(item.name):item.name}</option>)}
+                </select>
+              </div>;
+            })}
+          </div>}
+          <div className="pa-row pa-sub">
+            <div><h2>{searching?"Search results":"Models"} <small>{items.length}</small></h2></div>
+            {!searching&&<button className="pa-primary" onClick={()=>open("add")} disabled={!group||busy}><Plus/> Add models</button>}
+          </div>
+          {items.slice(0,limit).map(item=><article key={[item.categoryIndex,item.brandIndex,item.modelIndex].join("/")} className="pa-item">
+            <div><small>{searching?label(item.category)+" / "+item.brand:"Row "+(item.modelIndex+1)}</small>
+              {isPending(item.model)?<b>Coming soon</b>:<p>{label(item.model)}</p>}</div>
+            <div className="pa-actions"><button disabled={busy} aria-label={"Edit row "+(item.modelIndex+1)} onClick={()=>open("edit",item)}><Pencil/></button>
+              <button disabled={busy} aria-label={"Delete row "+(item.modelIndex+1)} onClick={()=>open("delete",item)}><Trash2/></button></div>
+          </article>)}
+          {!items.length&&<div className="pa-empty"><Smartphone/>{searching?"No matches. Try another model.":!cat?"Add a category to get started.":!group?"Add a brand group first.":"No entries yet. Add your first model."}</div>}
+          {items.length>limit&&<button className="pa-more" onClick={()=>setLimit(limit+30)}>Show more · {items.length-limit} left</button>}
+        </section>
+      </div>
+      <footer className="pa-foot"><DatabaseBackup/>Revision {snap.revision} · Published {when(snap.updatedAt)} IST</footer>
+    </div>
+    {editor&&<dialog ref={dialog} className="pa-modal" onCancel={e=>{e.preventDefault();if(!busy)dismiss();}}>
+      <form onSubmit={save}>
+        <div className="pa-row"><h2>{titles[editor.op]}</h2><button type="button" aria-label="Close editor" disabled={busy} onClick={()=>dismiss()}><X/></button></div>
+        {restore?<p>Replace the current catalog with {editor.file?.name}? This publishes the backup immediately.</p>:del?
+          <p>Delete {editor.op==="delete"?selected?.models[editor.row]:editor.op==="deleteCategory"?target?.name+" and all its groups":selected?.name+" and all its models"}?</p>:
+          editor.op==="add"||editor.op==="edit"?<>
+            <p>{target?.name} / {selected?.name}</p>
+            <label htmlFor="pa-model">{editor.op==="add"?"One model list per line":"Compatibility details"}</label>
+            <textarea id="pa-model" rows={6} autoFocus placeholder="Vivo Y20 = Vivo Y20G" required value={editor.value} onChange={e=>setEditor({...editor,value:e.target.value})}/>
+            <p>Use “Coming soon” for a pending entry.</p>
+          </>:<input autoFocus required aria-label={titles[editor.op]} maxLength={160} value={editor.value} onChange={e=>setEditor({...editor,value:e.target.value})}/>}
+        {error&&<p role="alert">{error}</p>}
+        <div className="pa-foot-actions"><button type="button" onClick={()=>dismiss()} disabled={busy}>Cancel</button>
+          {conflict?<button type="button" className="pa-primary" onClick={()=>location.reload()}>Reload</button>:<button className={del||restore?"pa-danger":"pa-primary"} disabled={busy}>{busy?"Saving…":del?"Delete":restore?"Restore":<><Check/> Save &amp; publish</>}</button>}</div>
+      </form>
+    </dialog>}
+  </main>;
 }

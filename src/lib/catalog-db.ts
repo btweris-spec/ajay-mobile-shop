@@ -1,4 +1,7 @@
 import "server-only";
+import { mergeSource, verifySource } from "./catalog-merge";
+import { autoSync, fetchSource, intervalSeconds, type SyncStatus } from "./catalog-feed";
+
 
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
@@ -21,7 +24,9 @@ export type CatalogSnapshot = {
 
 type CatalogRepository = {
   read: () => CatalogSnapshot;
-  save: (catalog: Catalog) => Promise<CatalogSnapshot>;
+  sync: () => Promise<void>;
+  status: () => SyncStatus;
+  save: (catalog: Catalog, expectedRevision?: number) => Promise<CatalogSnapshot>;
   backup: () => Promise<Uint8Array>;
   restore: (backupBytes: Uint8Array) => Promise<CatalogSnapshot>;
 };
@@ -134,27 +139,101 @@ async function createRepository(databasePath: string): Promise<CatalogRepository
     };
   }
 
-  return {
-    read: readSnapshot,
-    save(catalog) {
-      const operation = saveQueue.then(async () => {
-        if (!isCatalog(catalog)) throw new Error("Invalid catalog format.");
-        const previousBytes = db.export();
-        db.run("UPDATE catalog_state SET catalog_json = ?, revision = revision + 1, updated_at = ? WHERE id = 1", [
-          JSON.stringify(catalog),
-          new Date().toISOString(),
-        ]);
-        try {
-          await persist();
-        } catch (error) {
-          db.close();
-          db = new SQL.Database(previousBytes);
-          throw error;
+  // The previous source and current shop catalog must commit together. Backups include both.
+  const sourceTable = "CREATE TABLE IF NOT EXISTS combo_source (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, changed_at TEXT, summary TEXT)";
+  db.run(sourceTable);
+  const status:SyncStatus={automatic:autoSync(),intervalSeconds,running:false,checkedAt:null,successAt:null,changedAt:null,error:null,changes:null};
+  let active:Promise<void>|null=null;
+
+  function baseline() {
+    const record=db.exec("SELECT body, changed_at, summary FROM combo_source WHERE id=1")[0]?.values[0];
+    if(record && typeof record[0]==="string"){
+      const data:unknown=JSON.parse(record[0]);
+      if(!isCatalog(data)) throw new Error("Invalid source snapshot");
+      return data;
+    }
+    const local=readSnapshot();
+    // The last release predates live sync. Its reviewed public snapshot is the initial source.
+    if(local.revision===14 && createHash("sha256").update(JSON.stringify(local.catalog)).digest("hex")==="598b8a6ffc1219ee6f12c62da921abfbb2934e137c93ebd0b457bbeccc006d88") return local.catalog;
+    return initialData;
+  }
+  function loadSummary() {
+    const record=db.exec("SELECT changed_at, summary FROM combo_source WHERE id=1")[0]?.values[0];
+    status.changedAt=typeof record?.[0]==="string"?record[0]:null;
+    status.changes=typeof record?.[1]==="string"?JSON.parse(record[1]):null;
+  }
+  loadSummary();
+  function enqueue<T>(task:()=>Promise<T>):Promise<T> {
+    const operation=saveQueue.then(task);
+    saveQueue=operation.then(()=>undefined,()=>undefined);
+    return operation;
+  }
+  async function commit(catalog:Catalog|null, source?:Catalog, summary?:SyncStatus["changes"]) {
+    if(catalog && !isCatalog(catalog)) throw new Error("Invalid catalog format.");
+    const previousBytes=db.export();
+    const now=new Date().toISOString();
+    try {
+      if(catalog) db.run("UPDATE catalog_state SET catalog_json=?,revision=revision+1,updated_at=? WHERE id=1",
+          [JSON.stringify(catalog),now]);
+      if(source) db.run("INSERT OR REPLACE INTO combo_source (id,body,changed_at,summary) VALUES(1,?,?,?)",
+          [JSON.stringify(source),catalog?now:status.changedAt,JSON.stringify(summary??status.changes)]);
+      await persist();
+    } catch(error) {
+      db.close();
+      db=new SQL.Database(previousBytes);
+      throw error;
+    }
+    if(source) loadSummary();
+  }
+
+  async function check() {
+    status.running=true;
+    try {
+      const incoming=await fetchSource(isCatalog);
+      await enqueue(async()=>{
+        const previous=baseline();
+        verifySource(incoming,previous);
+        const unchanged=JSON.stringify(previous)===JSON.stringify(incoming);
+        const initialized=!!db.exec("SELECT id FROM combo_source WHERE id=1")[0]?.values.length;
+        if(unchanged && initialized) return;
+        const current=readSnapshot();
+        const {catalog,changes}=mergeSource(current.catalog,previous,incoming);
+        const changed=JSON.stringify(current.catalog)!==JSON.stringify(catalog);
+        if (!initialized && changed) {
+          await writeFile(databasePath+".before-live-"+randomUUID()+".sqlite",Buffer.from(db.export()),{flag:"wx",mode:0o600});
         }
+        await commit(changed?catalog:null,incoming,unchanged?null:changes);
+        if(changed) console.info("Prime Support sync published",readSnapshot().revision,changes);
+      });
+      if(!status.successAt || status.error) console.info("Prime Support live feed connected");
+      status.successAt=new Date().toISOString();
+      status.error=null;
+    } catch(error) {
+      if(!status.error) console.warn("Prime Support feed unavailable. Keeping last catalog.",error instanceof Error?error.message:"Unknown error");
+      status.error="Source unavailable or incomplete. The last saved catalog is still live.";
+    } finally {
+      status.checkedAt=new Date().toISOString();
+      status.running=false;
+    }
+  }
+  function sync() {
+    if(!active) active=check().finally(()=>{active=null;});
+    return active;
+  }
+  if(status.automatic) {
+    void sync();
+    setInterval(()=>{void sync();},intervalSeconds*1000).unref();
+  }
+  return {
+    read:readSnapshot,
+    sync,
+    status:()=>({...status}),
+    save(catalog,expectedRevision) {
+      return enqueue(async()=>{
+        if(expectedRevision!==undefined && readSnapshot().revision!==expectedRevision) throw new Error("Revision conflict");
+        await commit(catalog);
         return readSnapshot();
       });
-      saveQueue = operation.then(() => undefined, () => undefined);
-      return operation;
     },
     backup() {
       return saveQueue.then(() => db.export());
@@ -184,12 +263,16 @@ async function createRepository(databasePath: string): Promise<CatalogRepository
           readSnapshot().revision + 1,
           new Date().toISOString(),
         ]);
+        restored.run(sourceTable);
         const previous = db;
         db = restored;
         try {
+          baseline();
+          loadSummary();
           await persist();
         } catch (error) {
           db = previous;
+          loadSummary();
           restored.close();
           throw error;
         }

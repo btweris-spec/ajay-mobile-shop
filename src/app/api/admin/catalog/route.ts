@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   try {
     const repository = await getCatalogRepository();
     const snapshot = repository.read();
-    return NextResponse.json(snapshot, { headers: { "Cache-Control": "no-store, private" } });
+    return NextResponse.json({ ...snapshot, sync: repository.status() }, { headers: { "Cache-Control": "no-store, private" } });
   } catch {
     return NextResponse.json({ error: "Catalog storage is unavailable." }, { status: 503 });
   }
@@ -36,9 +36,17 @@ export async function PUT(request: NextRequest) {
   if (!isCatalog(catalog)) return NextResponse.json({ error: "Catalog data did not match the expected format." }, { status: 400 });
 
   try {
-    const snapshot = await (await getCatalogRepository()).save(catalog);
-    return NextResponse.json(snapshot, { headers: { "Cache-Control": "no-store, private" } });
-  } catch {
+    const repository=await getCatalogRepository();
+    const revision = body && typeof body==="object" && "revision" in body ? body.revision : undefined;
+    if ((repository.status().automatic || revision!==undefined) && (typeof revision!=="number" || !Number.isSafeInteger(revision))) {
+      return NextResponse.json({error:"Reload the latest catalog before saving."},{status:409});
+    }
+    const snapshot=await repository.save(catalog,typeof revision==="number"?revision:undefined);
+    return NextResponse.json({ ...snapshot, sync: repository.status() }, { headers: { "Cache-Control": "no-store, private" } });
+  } catch (error) {
+    if(error instanceof Error && error.message==="Revision conflict") {
+      return NextResponse.json({error:"The catalog changed. Reload the latest version before saving."},{status:409});
+    }
     return NextResponse.json({ error: "Catalog could not be published." }, { status: 500 });
   }
 }

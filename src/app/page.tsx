@@ -2,11 +2,12 @@
 
 import {useEffect, useMemo, useRef, useState} from "react";
 import Image from "next/image";
-import {Smartphone, ShieldCheck, Layers3, Cpu, BatteryCharging, Scan, SmartphoneNfc, Power, PlugZap, CardSim, Camera, Speaker, PanelsTopLeft, Cable, Fingerprint, Search, X, ChevronRight, ArrowLeft, Download, MessageCircle, Phone, MapPin, Copy, Check, ArrowUpRight, Clock3, List, LayoutGrid} from "lucide-react";
+import {Smartphone, ShieldCheck, Layers3, Cpu, BatteryCharging, Scan, SmartphoneNfc, Power, PlugZap, CardSim, Camera, Speaker, PanelsTopLeft, Cable, Fingerprint, Search, X, ChevronRight, ArrowLeft, Download, MessageCircle, Phone, MapPin, Copy, Check, ArrowUpRight, Clock3, List, LayoutGrid, RefreshCw, Shield} from "lucide-react";
 import seed from "@/data/compatibility.json";
 import {cleanCatalog, SOON} from "@/lib/catalog-clean";
 import {searchCatalogEntries, searchTokens} from "@/lib/catalog-search";
 import type {AdminCatalog} from "@/lib/admin-catalog";
+import {usePartsNavigation} from "./use-parts-navigation";
 import "./store.css";
 
 const shop = {
@@ -28,8 +29,7 @@ function Mark({value,query}:{value:string;query:string}) {
   const re = new RegExp("("+parts.join("|")+")","gi");
   return <>{value.split(re).map((part,i)=>i%2===1?<mark key={i}>{part}</mark>:part)}</>;
 }
-function ModelCard({model,query,brand,category,top}:{model:string;query:string;brand:string;category:string;top:boolean}) {
-  const [open,setOpen]=useState(false);
+function ModelCard({model,query,brand,category,top,open,setOpen}:{model:string;query:string;brand:string;category:string;top:boolean;open:boolean;setOpen:(v:boolean)=>void}) {
   const [copy,setCopy]=useState<"Copy"|"Copied"|"Select text">("Copy");
   const textRef=useRef<HTMLParagraphElement>(null);
   const raw=model.replace(serial,"");
@@ -63,11 +63,12 @@ function ModelCard({model,query,brand,category,top}:{model:string;query:string;b
 export default function Home(){
   const [data,setData]=useState<AdminCatalog>(seed);
   const [live,setLive]=useState(false);
-  const [category,setCategory]=useState("");
-  const [brand,setBrand]=useState("");
-  const [query,setQuery]=useState("");
-  const [list,setList]=useState(false);
-  const [limit,setLimit]=useState(24);
+  const {view,go,run,back,toggle,setList,more}=usePartsNavigation();
+  const {category,brand,query,list,limit,expanded}=view;
+  const [lastUpdate,setLastUpdate]=useState("");
+  const [refreshing,setRefreshing]=useState(false);
+  const [delayed,setDelayed]=useState(false);
+  const refresh=useRef<()=>void>(()=>{});
   const input=useRef<HTMLInputElement>(null);
   useEffect(()=>{
     const controller=new AbortController();
@@ -79,23 +80,29 @@ export default function Home(){
       try {
         const r=await fetch("/api/catalog/revision",opts);
         if(!r.ok) throw Error();
-        if((await r.json()).revision!==rev){
+        const info=await r.json();
+        if(controller.signal.aborted) return;
+        setDelayed(info.autoSync && !info.sourceAvailable && !!info.lastSourceCheck);
+        if(info.revision!==rev){
           const res=await fetch("/api/catalog",opts);
           if(!res.ok) throw Error();
           const snap=await res.json();
           const clean=cleanCatalog(snap.catalog);
           if(controller.signal.aborted) return;
           setData(clean);rev=snap.revision;
+          setLastUpdate(new Date(snap.updatedAt).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"}));
         }
         setLive(true);
       } catch{ if(!controller.signal.aborted)setLive(false); }
-      finally{busy=false;}
+      finally{busy=false;if(!controller.signal.aborted)setRefreshing(false);}
     }
+    refresh.current=()=>{if(!busy){setRefreshing(true);void update();}};
     void update();
     const timer=setInterval(update,15000);
     document.addEventListener("visibilitychange",update);
     window.addEventListener("online",update);
-    return ()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",update);window.removeEventListener("online",update);};
+    window.addEventListener("pageshow",update);
+    return ()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",update);window.removeEventListener("online",update);window.removeEventListener("pageshow",update);};
   },[]);
   const cats=useMemo(()=>data.categories.map(c=>{
     const brands=c.brands.map(b=>({...b,pending:b.models.includes(SOON),models:b.models.filter(m=>m!==SOON)}));
@@ -111,10 +118,8 @@ export default function Home(){
   },[cats,current,group,q]);
   const groups=current?.brands.filter(b=>!q||searchTokens(q).every(term=>b.name.toLowerCase().includes(term)))??[];
   const results=!!group || !!q;
-  const run=(val:string)=>{setQuery(val);setLimit(24)};
-  function go(c="",b=""){ setCategory(c);setBrand(b);run(""); window.scrollTo({top:0,behavior:"instant"}); }
   const placeholder=group?"Search these models":current?"Search brands or models":"Search by model, brand or part";
-  const back=()=>go(group?category:"");
+  const backLabel=expanded?"Close full list":q?(group?brand:current?title(category):"All categories"):group?title(category):"All categories";
   const total=cats.reduce((s,c)=>s+c.total,0);
   const nGroups=cats.reduce((s,c)=>s+c.brands.length,0);
   const first=!current&&!q;
@@ -127,21 +132,26 @@ export default function Home(){
       <nav aria-label="Main">
         <button onClick={()=>go()}>Catalog</button><a href="#support">Support</a><a href="/admin">Admin</a>
       </nav>
+      <a className="ps-admin-mobile" href="/admin" aria-label="Admin panel"><Shield/></a>
       <a className="ps-download" href="/api/app/latest" download><Download/> <span>Download APK</span></a>
     </div></header>
     <div className="ps-wrap">
       <section className={"ps-banner"+(first?"":" ps-compact")}>
         {first&&<Image className="ps-hero-art" src="/parts.svg" alt="" width={440} height={310} unoptimized priority/>}
         <div className="ps-banner-content">
-          {first?<><div className="ps-kicker"><span className={live?"ps-live":""}/>{live?"Live catalog":"Local catalog"} <i/> {total.toLocaleString("en-IN")} entries</div>
-          <h1>Find compatible parts</h1></>:<button className="ps-back" onClick={back}><ArrowLeft/>{group?title(category):"All categories"}</button>}
+          {first?<><div className="ps-kicker"><span className={live&&!delayed?"ps-live":""}/>{live?(delayed?"Saved catalog":"Live catalog"):"Local catalog"} <i/> {total.toLocaleString("en-IN")} entries</div>
+          <h1>Find compatible parts</h1></>:<button className="ps-back" onClick={back}><ArrowLeft/>{backLabel}</button>}
           <div className="ps-search"><Search/><input ref={input} aria-label="Search catalog" placeholder={placeholder} value={query} maxLength={96} autoComplete="off"
-            onChange={e=>run(e.target.value)} onKeyDown={e=>{if(e.key==="Escape"){if(query)run("");else back()}if(e.key==="Enter") input.current?.blur()}}/>
-            {query?<button aria-label="Clear search" onClick={()=>{run("");input.current?.focus()}}><X/></button>:null}
+            onChange={e=>run(e.target.value)} onKeyDown={e=>{if(e.key==="Escape"){if(!first)back()}if(e.key==="Enter") input.current?.blur()}}/>
+            {query?<button aria-label="Clear search" onClick={()=>{run("")}}><X/></button>:null}
           </div>
           {first&&<div className="ps-examples"><span>Try</span>{["Y20 folder","A15 glass","BLP923"].map(term=><button key={term} onClick={()=>run(term)}>{term}</button>)}</div>}
         </div>
       </section>
+      <div className="ps-sync">
+        <span>{live?(delayed?"Showing the last saved catalog":lastUpdate?"Updated "+lastUpdate:"Live catalog"):"Saved catalog"}</span>
+        <button type="button" onClick={()=>refresh.current()} disabled={refreshing}><RefreshCw size={15}/>{refreshing?"Checking…":"Refresh"}</button>
+      </div>
       <section className="ps-section" aria-label="Parts catalog">
         <div className="ps-heading"><div>
           <h2>{first?"Browse categories":group?brand:current?title(category):"Search results"}</h2>
@@ -162,8 +172,11 @@ export default function Home(){
             <small className={b.models.length?"":"ps-soon"}>{count(b.models.length)}</small></span><ChevronRight className="ps-next"/>
           </button>)}</div>}
         {results&&filtered.length>0&&<div className="ps-results">
-          {filtered.slice(0,limit).map((hit,i)=><ModelCard key={[q,hit.category.name,hit.brand.name,i].join("/")} top={!!q&&i===0} category={hit.category.name} brand={hit.brand.name} model={hit.model} query={q}/>)}
-          {limit<filtered.length&&<button className="ps-more" onClick={()=>setLimit(n=>n+24)}>Show more ({filtered.length-limit})</button>}
+          {filtered.slice(0,limit).map((hit,i)=>{
+            const id=[hit.category.name,hit.brand.name,hit.model,i].join("/");
+            return <ModelCard key={id} open={expanded===id} setOpen={v=>toggle(id,v)} top={!!q&&i===0} category={hit.category.name} brand={hit.brand.name} model={hit.model} query={q}/>;
+          })}
+          {limit<filtered.length&&<button className="ps-more" onClick={more}>Show more ({filtered.length-limit})</button>}
         </div>}
         {results&&q&&!filtered.length&&(!current||group||!groups.length)&&<div className="ps-blank"><Search/><strong>No matching model</strong><p>Check the model number or try another brand.</p><button onClick={()=>run("")}>Clear search</button></div>}
         {!q&&((group?.pending&&limit>=filtered.length)||(current&&!current.brands.length))&&<div className="ps-blank"><Clock3/><strong>{SOON}</strong><p>New model details will appear here once added.</p></div>}
