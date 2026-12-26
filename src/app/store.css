@@ -64,7 +64,6 @@
 .ps-result{padding:18px 22px}
 .ps-result p{font-size:16px;line-height:1.92;font-weight:620;overflow-wrap:anywhere}
 .ps-result em{font-style:normal;color:#7c899c;margin:0 3px}
-.ps-result small{display:block;color:var(--muted);font-size:12px;margin-top:10px}
 .ps-result-head{font-size:13px;font-weight:720;color:var(--blue);justify-content:space-between;gap:9px;margin-bottom:7px}
 .ps-result-head b{background:#ddf6e9;display:inline-block;color:#08623f;font-size:12px;border-radius:6px;padding:4px 8px;margin-right:8px}
 .ps-result-head span{color:#7589a5}

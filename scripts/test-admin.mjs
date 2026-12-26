@@ -85,6 +85,8 @@ async function main() {
   assert.equal(storefrontEntries.filter(e=>e.model==="Coming soon").length,98);
   assert.equal(searchCatalogEntries(storefrontEntries,"coming soon").length,0);
   assert.equal(searchCatalogEntries(storefrontEntries,"fingerprint").length,0);
+  assert(storefrontEntries.every(e=>!/\b(?:mobile|mobail|tel[ei]com|shop|spare|agency|communication|enterprise|itworld|folders)\b/i.test(e.model)), "Unexpected shop label");
+  assert.match(searchCatalogEntries(storefrontEntries,"BA90 battery")[0].model,/Vivo Y300i 5G = Iqoo Z10x 5G/);
   assert(searchCatalogEntries(storefrontEntries,"villaon v45s").length>0);
   assert.match(searchCatalogEntries(storefrontEntries,"BN6D battery")[0].model,/Redmi Note 15 5G = Poco M8 5G/);
   assert(searchAdminCatalog(seed, "vivo folder").length > 0, "Admin catalog search should find an existing brand/category match.");

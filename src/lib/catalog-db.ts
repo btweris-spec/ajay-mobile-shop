@@ -105,20 +105,21 @@ async function createRepository(databasePath: string): Promise<CatalogRepository
   if (!fileBytes || !existing[0]?.values.length) {
     await persist();
   } else {
-    // Only the two reviewed old catalogs qualify. Preserve any subsequent admin edits.
+    // Only the reviewed old catalogs qualify. Preserve any subsequent admin edits.
     const old = readSnapshot();
     const digest = createHash("sha256").update(JSON.stringify(old.catalog)).digest("hex");
-    const reviewed = (old.revision === 12 && digest === "e08969431ddb90b5a552227bd661a52e273bef07433c22b81c2edb74925ddd59")
+    const reviewed = (old.revision === 13 && digest === "df1ccbce3c8aafc983836055aa7d39b353d9fb1a73c5021381ad1d0cb8236706")
+      || (old.revision === 12 && digest === "e08969431ddb90b5a552227bd661a52e273bef07433c22b81c2edb74925ddd59")
       || (old.revision === 1 && digest === "6943ce71bd7e4df7766565fdf130553422ee89689d9c9f8d1f70fa41dbc1454d");
     if (reviewed) {
       if (!isCatalog(initialData)) throw new Error("Invalid release catalog");
-      await writeFile(databasePath + ".before-prime-3.5-" + randomUUID() + ".sqlite", fileBytes,
+      await writeFile(databasePath + ".before-prime-3.5.1-" + randomUUID() + ".sqlite", fileBytes,
         {mode: 0o600, flag: "wx"});
       db.run("UPDATE catalog_state SET catalog_json = ?, revision = revision + 1, updated_at = ? WHERE id = 1", [
         JSON.stringify(initialData), new Date().toISOString(),
       ]);
       await persist();
-      console.info("Prime Support 3.5 backup saved and catalog upgraded from revision", old.revision);
+      console.info("Prime Support 3.5.1 backup saved and catalog upgraded from revision", old.revision);
     }
   }
 

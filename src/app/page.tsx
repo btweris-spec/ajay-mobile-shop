@@ -33,8 +33,7 @@ function ModelCard({model,query,brand,category,top}:{model:string;query:string;b
   const [copy,setCopy]=useState<"Copy"|"Copied"|"Select text">("Copy");
   const textRef=useRef<HTMLParagraphElement>(null);
   const raw=model.replace(serial,"");
-  const credit=raw.match(/^\(([^)]*(?:mobile|shop|tech spare|telecom|spare parts|enterprise|agency|communication|center|itworld|folders)[^)]*)\)\s*\.?\s*/i);
-  const line=raw.slice(credit?.[0].length??0).replace(/[=✅\s]+$/gu,"");
+  const line=raw.replace(/^=\s*/,"").replace(/[=✅\s]+$/gu,"");
   const parts=line.split(/\s*=\s*/g).filter(Boolean);
   const long=parts.length>8 || (parts.length>1 && line.length>220);
   const keys=searchTokens(query);
@@ -44,7 +43,7 @@ function ModelCard({model,query,brand,category,top}:{model:string;query:string;b
   const visible=long && !open ? short : parts;
   const onCopy=async()=>{
     try {
-      await navigator.clipboard.writeText([title(category)+" · "+brand,line,credit?.[1]?.trim(),"https://rajmobile.shop"].filter(Boolean).join("\n"));
+      await navigator.clipboard.writeText([title(category)+" · "+brand,line,"https://rajmobile.shop"].filter(Boolean).join("\n"));
       setCopy("Copied");
     } catch {
       setOpen(true);
@@ -58,7 +57,6 @@ function ModelCard({model,query,brand,category,top}:{model:string;query:string;b
       <button type="button" onClick={onCopy} aria-label="Copy compatibility">{copy==="Copied"?<Check/>:<Copy/>}{copy}</button></div>
     <p ref={textRef}>{visible.map((v,i)=><span key={i}>{i>0&&<em> = </em>}<Mark value={v} query={query}/></span>)}</p>
     {long&&<button type="button" className="ps-expand" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"Show less":"Show full list"}</button>}
-    {credit&&<small>{credit[1].trim()}</small>}
   </article>;
 }
 
