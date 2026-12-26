@@ -46,9 +46,10 @@ function categoryIntent(tokens: string[]) {
 }
 
 function scoreEntry(entry: SearchEntry, tokens: string[], intents: Set<string>) {
-  const model = normalizeText(entry.model);
+  if (/^\s*(?:\d+[.\s]*)?(?:(?:app|new)\s*list|coming\s*soon(?:\s*list)?)?\s*$/i.test(entry.model)) return -1;
+  const model = normalizeText(entry.model.replace(/^\d+[.\s]+/, "").replace(/^\([^)]*(?:mobile|shop|telecom|spare)[^)]*\)/i, ""));
   const brand = normalizeText(entry.brand.name);
-  const category = normalizeText(entry.category.name);
+  const category = normalizeText(entry.category.name.replace(/^\d+\.\s*/, ""));
   const categoryText = compact(category);
   const intentMatches = [...intents].every((intent) => {
     if (intent === "folder") return categoryText.includes("folder") || categoryText.includes("combo");
@@ -66,15 +67,18 @@ function scoreEntry(entry: SearchEntry, tokens: string[], intents: Set<string>) 
   if (intents.has("connector")) categoryTerms.add("charging");
   const termsToMatch = tokens.filter((token) => !categoryTerms.has(token));
   const combined = `${model} ${brand} ${category}`;
-  if (!termsToMatch.every((token) => combined.includes(token))) return -1;
+  const compactCode = model.replace(/\b([a-z]{1,3}) +(?=\d)/g, "$1");
+  if (!termsToMatch.every((token) => combined.includes(token) || (/[a-z]/.test(token) && /\d/.test(token) && compactCode.includes(token)))) return -1;
+  const exact = termsToMatch.filter(token => (" "+model+" ").includes(" "+token+" ")).length;
 
   const matchedInModel = termsToMatch.filter((token) => model.includes(token)).length;
   const matchedInBrand = termsToMatch.filter((token) => brand.includes(token)).length;
-  return intents.size * 50 + matchedInModel * 10 + matchedInBrand * 7 + (termsToMatch.length === 0 ? 1 : 0);
+  return exact * 100 + intents.size * 50 + matchedInModel * 10 + matchedInBrand * 7 + (termsToMatch.length === 0 ? 1 : 0);
 }
 
 export function searchCatalogEntries<T extends SearchEntry>(entries: T[], query: string) {
   const tokens = searchTokens(query);
+  if (!tokens.length) return [];
   const intents = categoryIntent(tokens);
   return entries
     .map((entry) => ({ entry, score: scoreEntry(entry, tokens, intents) }))

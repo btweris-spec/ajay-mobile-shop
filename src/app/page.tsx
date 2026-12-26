@@ -1,306 +1,180 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import Image from "next/image";
-import catalog from "@/data/compatibility.json";
+import {Smartphone, ShieldCheck, Layers3, Cpu, BatteryCharging, Scan, SmartphoneNfc, Power, PlugZap, CardSim, Camera, Speaker, PanelsTopLeft, Cable, Fingerprint, Search, X, ChevronRight, ArrowLeft, Download, MessageCircle, Phone, MapPin, Copy, Check, ArrowUpRight, Clock3, List, LayoutGrid} from "lucide-react";
+import seed from "@/data/compatibility.json";
+import {cleanCatalog, SOON} from "@/lib/catalog-clean";
+import {searchCatalogEntries, searchTokens} from "@/lib/catalog-search";
+import type {AdminCatalog} from "@/lib/admin-catalog";
+import "./store.css";
 
-type ModelBrand = { name: string; models: string[] };
-type ModelCategory = { name: string; brands: ModelBrand[] };
-type Catalog = { categories: ModelCategory[] };
-type Hit = { category: string; brand: string; model: string; score: number; prio?: number };
-
-const SHOP = {
-  name: "AJAY MOBILE SHOP",
-  address: "Banduk Wali Gali, Ghanta Ghar, Raebareli, Uttar Pradesh - 229001",
-  phone1: "9651198682",
-  phone2: "7992173502",
-  phone3: "7889275113",
-  whatsapp: "https://whatsapp.com/channel/0029Vb9JVypDzgT84vHgL13P",
-  instagram: "https://instagram.com/prime_support_official",
+const shop = {
+  name: "Ajay Mobile Shop", address:"Banduk Wali Gali, Ghanta Ghar, Raebareli, Uttar Pradesh 229001",
+  phones:["9651198682","7992173502","7889275113"],
+  whatsapp:"https://whatsapp.com/channel/0029Vb9JVypDzgT84vHgL13P",
+  instagram:"https://instagram.com/prime_support_official"
 };
-
-function norm(s: string) { return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
-function tokenMatch(hay: string, q: string): boolean {
-  if (!q) return false;
-  const esc = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp("(^|[^a-z0-9])" + esc + "($|[^a-z0-9])", "i").test(hay);
+const icons = [Smartphone,ShieldCheck,Layers3,Cpu,BatteryCharging,Scan,SmartphoneNfc,Power,PlugZap,CardSim,Camera,Speaker,PanelsTopLeft,Cable,Fingerprint];
+const serial = /^\d+(?:\s*\.\s*|\s+)/;
+function title(name:string) {
+  return name.replace(serial,"").replace(/\s*\/\s*/g," / ").replace(/ LIST$/i,"").toLowerCase()
+    .replace(/\b[a-z]/g, s=>s.toUpperCase()).replace(/\b(Sim|Oca|Lcd|Usb|Uv)\b/g,s=>s.toUpperCase());
 }
-function lev(a: string, b: string): number {
-  const m = a.length, n = b.length;
-  if (!m) return n; if (!n) return m;
-  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
-  for (let i = 0; i <= m; i++) dp[i][0] = i;
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
-  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++)
-    dp[i][j] = Math.min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1] + (a[i-1]===b[j-1]?0:1));
-  return dp[m][n];
+function count(n:number) { return n === 0 ? SOON : n.toLocaleString("en-IN")+(n===1?" entry":" entries"); }
+function Mark({value,query}:{value:string;query:string}) {
+  const parts = searchTokens(query).filter(Boolean).sort((a,b)=>b.length-a.length);
+  if(!parts.length) return <>{value}</>;
+  const re = new RegExp("("+parts.join("|")+")","gi");
+  return <>{value.split(re).map((part,i)=>i%2===1?<mark key={i}>{part}</mark>:part)}</>;
 }
-function fuzzyMatch(hay: string, q: string): boolean {
-  const h = norm(hay), t = norm(q);
-  if (!t || t.length < 3) return false;
-  if (h.includes(t)) return true;
-  const maxD = t.length <= 5 ? 1 : 2;
-  return h.split(" ").some(w => Math.abs(w.length - t.length) <= maxD && lev(w, t) <= maxD);
-}
-function categoryPriority(catName: string, ql: string): number {
-  const c = catName.toLowerCase();
-  if ((ql.includes("folder") || ql.includes("combo") || ql.includes("display")) && c.includes("folder")) return 0;
-  if ((ql.includes("tempered") || ql.includes("glass") || ql.includes("guard")) && c.includes("tempered")) return 0;
-  if ((ql.includes("oca") || ql.includes("touch")) && (c.includes("oca") || c.includes("touch"))) return 0;
-  if (ql.includes("battery") && c.includes("battery")) return 0;
-  if (ql.includes("connector") && c.includes("connector")) return 0;
-  if (ql.includes("frame") && c.includes("frame")) return 0;
-  if (ql.includes("back") && c.includes("back")) return 0;
-  if (ql.includes("flex") && c.includes("flex")) return 0;
-  if (ql.includes("sub") && c.includes("sub")) return 0;
-  if (ql.includes("sim") && c.includes("sim")) return 0;
-  if (ql.includes("camera") && c.includes("camera")) return 0;
-  if (c.includes("folder")) return 1;
-  return 2;
-}
-function scoreString(hay: string, q: string, terms: string[]): number {
-  const h = hay.toLowerCase();
-  if (h === q) return 0;
-  if (terms.every(t => tokenMatch(h, t))) return 1;
-  if (terms.every(t => h.includes(t))) return 2;
-  if (terms.every(t => h.includes(t) || fuzzyMatch(h, t))) return 3;
-  return -1;
-}
-function searchGlobal(cat: Catalog, query: string): Hit[] {
-  const q = norm(query);
-  if (!q) return [];
-  const terms = q.split(" ").filter(Boolean);
-  const hits: Hit[] = [];
-  for (const c of cat.categories) for (const b of c.brands) for (const m of b.models) {
-    const hay = `${c.name} ${b.name} ${m}`;
-    const sc = scoreString(hay, q, terms);
-    if (sc >= 0) hits.push({ category: c.name, brand: b.name, model: m, score: sc, prio: categoryPriority(c.name, q) });
-  }
-  hits.sort((a, b) => (a.prio ?? 2) - (b.prio ?? 2) || a.score - b.score || a.model.length - b.model.length);
-  return hits.slice(0, 100);
-}
-function HighlightMatch({ text, query, exact }: { text: string; query: string; exact?: boolean }) {
-  const q = query.trim();
-  if (!q) return <span>{text}</span>;
-  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const pattern = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  if (!pattern) return <span>{text}</span>;
-  const re = new RegExp(pattern, "gi");
-  const parts: (string | { hit: string })[] = [];
-  let last = 0, m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) parts.push(text.slice(last, m.index));
-    parts.push({ hit: m[0] });
-    last = m.index + m[0].length;
-    if (m.index === re.lastIndex) re.lastIndex++;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return (
-    <span>
-      {parts.map((p, i) => typeof p === "string"
-        ? <span key={i}>{p}</span>
-        : <span key={i} className={exact ? "match-hl exact" : "match-hl"}>{p.hit}</span>)}
-    </span>
-  );
+function ModelCard({model,query,brand,category,top}:{model:string;query:string;brand:string;category:string;top:boolean}) {
+  const [open,setOpen]=useState(false);
+  const [copy,setCopy]=useState<"Copy"|"Copied"|"Select text">("Copy");
+  const textRef=useRef<HTMLParagraphElement>(null);
+  const raw=model.replace(serial,"");
+  const credit=raw.match(/^\(([^)]*(?:mobile|shop|tech spare|telecom|spare parts|enterprise|agency|communication|center|itworld|folders)[^)]*)\)\s*\.?\s*/i);
+  const line=raw.slice(credit?.[0].length??0).replace(/[=✅\s]+$/gu,"");
+  const parts=line.split(/\s*=\s*/g).filter(Boolean);
+  const long=parts.length>8 || (parts.length>1 && line.length>220);
+  const keys=searchTokens(query);
+  const picked=keys.length ? parts.filter(p=>keys.some(k=>p.toLowerCase().includes(k))) : [];
+  const exact=picked.filter(p=>keys.some(k=>p.toLowerCase().split(/[^a-z0-9]+/).includes(k)));
+  const short=Array.from(new Set([...exact,...picked,...parts])).slice(0,7);
+  const visible=long && !open ? short : parts;
+  const onCopy=async()=>{
+    try {
+      await navigator.clipboard.writeText([title(category)+" · "+brand,line,credit?.[1]?.trim(),"https://rajmobile.shop"].filter(Boolean).join("\n"));
+      setCopy("Copied");
+    } catch {
+      setOpen(true);
+      requestAnimationFrame(()=>{ if(textRef.current) window.getSelection()?.selectAllChildren(textRef.current); });
+      setCopy("Select text");
+    }
+    setTimeout(()=>setCopy("Copy"),2200);
+  };
+  return <article className="ps-result">
+    <div className="ps-result-head"><div>{top&&<b>Top match</b>}{title(category)}<span> / </span>{brand}</div>
+      <button type="button" onClick={onCopy} aria-label="Copy compatibility">{copy==="Copied"?<Check/>:<Copy/>}{copy}</button></div>
+    <p ref={textRef}>{visible.map((v,i)=><span key={i}>{i>0&&<em> = </em>}<Mark value={v} query={query}/></span>)}</p>
+    {long&&<button type="button" className="ps-expand" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"Show less":"Show full list"}</button>}
+    {credit&&<small>{credit[1].trim()}</small>}
+  </article>;
 }
 
-export default function Home() {
-  const [data, setData] = useState<Catalog>(catalog as Catalog);
-  const [categoryIndex, setCategoryIndex] = useState<number | null>(null);
-  const [brandIndex, setBrandIndex] = useState<number | null>(null);
-  const [query, setQuery] = useState("");
-  const [liveOnline, setLiveOnline] = useState(false);
-  const revisionRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
+export default function Home(){
+  const [data,setData]=useState<AdminCatalog>(seed);
+  const [live,setLive]=useState(false);
+  const [category,setCategory]=useState("");
+  const [brand,setBrand]=useState("");
+  const [query,setQuery]=useState("");
+  const [list,setList]=useState(false);
+  const [limit,setLimit]=useState(24);
+  const input=useRef<HTMLInputElement>(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    let rev=-1, busy=false;
+    async function update(){
+      if (busy||document.hidden||controller.signal.aborted) return;
+      busy=true;
+      const opts={signal:controller.signal,cache:"no-store" as const};
       try {
-        const r = await fetch("/api/catalog/revision", { cache: "no-store" });
-        if (!r.ok) return;
-        const rev = await r.json() as { revision: number };
-        if (revisionRef.current !== rev.revision) {
-          const c = await fetch("/api/catalog", { cache: "no-store" });
-          if (!c.ok) return;
-          const snap = await c.json() as { catalog: Catalog; revision: number };
-          if (mounted) { setData(snap.catalog); revisionRef.current = snap.revision; setLiveOnline(true); }
+        const r=await fetch("/api/catalog/revision",opts);
+        if(!r.ok) throw Error();
+        if((await r.json()).revision!==rev){
+          const res=await fetch("/api/catalog",opts);
+          if(!res.ok) throw Error();
+          const snap=await res.json();
+          const clean=cleanCatalog(snap.catalog);
+          if(controller.signal.aborted) return;
+          setData(clean);rev=snap.revision;
         }
-      } catch {}
-    })();
-    return () => { mounted = false; };
-  }, []);
-
-  const activeCategory = categoryIndex !== null ? data.categories[categoryIndex] : null;
-  const activeBrand = activeCategory && brandIndex !== null ? activeCategory.brands[brandIndex] : null;
-
-  const brandModels = useMemo(() => {
-    if (!activeBrand) return [];
-    const q = norm(query);
-    if (!q) return activeBrand.models;
-    const terms = q.split(" ").filter(Boolean);
-    return activeBrand.models
-      .map((m, idx) => ({ m, idx, score: scoreString(`${activeCategory?.name ?? ""} ${activeBrand.name} ${m}`, q, terms) }))
-      .filter(x => x.score >= 0)
-      .sort((a, b) => a.score - b.score || a.idx - b.idx)
-      .map(x => x.m);
-  }, [activeBrand, activeCategory, query]);
-
-  const globalHits = useMemo(() => {
-    if (activeCategory || !query.trim()) return [];
-    return searchGlobal(data, query);
-  }, [data, query, activeCategory]);
-
-  const top = activeBrand
-    ? (brandModels[0] ? { model: brandModels[0], category: activeCategory?.name ?? "", brand: activeBrand.name } : null)
-    : globalHits[0] ?? null;
-
-  const goHome = () => { setCategoryIndex(null); setBrandIndex(null); setQuery(""); };
-
-  return (
-    <main className="site-shell white-ui">
-      <header className="site-header">
-        <a className="brand-lockup" href="#top" onClick={goHome}>
-          <span className="brand-mark"><strong>A</strong></span>
-          <span className="brand-name">AJAY MOBILE SHOP</span>
-        </a>
-        <nav className="main-nav">
-          <a href="#top" onClick={goHome}>Home</a>
-          <a href="/admin">Admin</a>
-          <a href="#support">Support</a>
-        </nav>
-      </header>
-
-      <section className="app-hero">
-        <div className="live-pill"><span className={liveOnline ? "dot live" : "dot"} /> {liveOnline ? "LIVE CATALOG" : "OFFLINE CACHE"}</div>
-        <h1>AJAY MOBILE SHOP</h1>
-        <p className="hero-sub">RAEBARELI · PRIME SUPPORT UNIVERSAL</p>
-        <div className="search-shell">
-          <input value={query} onChange={e => setQuery(e.target.value)}
-            placeholder="e.g. y20 folder · y20 glass · sam tray" aria-label="Search catalog" />
-          {query && <button onClick={() => setQuery("")}>Clear</button>}
-        </div>
-        {query.trim() && (
-          <div className="top-result-preview">
-            {!top ? <div className="top-empty">No verified match for &quot;{query}&quot;</div> : (
-              <>
-                <div className="top-result-label">TOP MATCH</div>
-                <div className="top-result-card">
-                  <HighlightMatch text={top.model} query={query} exact={top.model.toLowerCase() === query.trim().toLowerCase()} />
-                  <small>{top.category} · {top.brand}</small>
-                </div>
-              </>
-            )}
+        setLive(true);
+      } catch{ if(!controller.signal.aborted)setLive(false); }
+      finally{busy=false;}
+    }
+    void update();
+    const timer=setInterval(update,15000);
+    document.addEventListener("visibilitychange",update);
+    window.addEventListener("online",update);
+    return ()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",update);window.removeEventListener("online",update);};
+  },[]);
+  const cats=useMemo(()=>data.categories.map(c=>{
+    const brands=c.brands.map(b=>({...b,pending:b.models.includes(SOON),models:b.models.filter(m=>m!==SOON)}));
+    return {...c,brands,total:brands.reduce((sum,b)=>sum+b.models.length,0)};
+  }),[data]);
+  const current=cats.find(c=>c.name===category);
+  const group=current?.brands.find(b=>b.name===brand);
+  const q=query.trim();
+  const filtered=useMemo(()=>{
+    const scope=current?[current]:cats;
+    const rows=scope.flatMap(c=>(group?[group]:c.brands).flatMap(b=>b.models.map(model=>({category:c,brand:b,model}))));
+    return q?searchCatalogEntries(rows,q):rows;
+  },[cats,current,group,q]);
+  const groups=current?.brands.filter(b=>!q||searchTokens(q).every(term=>b.name.toLowerCase().includes(term)))??[];
+  const results=!!group || !!q;
+  const run=(val:string)=>{setQuery(val);setLimit(24)};
+  function go(c="",b=""){ setCategory(c);setBrand(b);run(""); window.scrollTo({top:0,behavior:"instant"}); }
+  const placeholder=group?"Search these models":current?"Search brands or models":"Search by model, brand or part";
+  const back=()=>go(group?category:"");
+  const total=cats.reduce((s,c)=>s+c.total,0);
+  const nGroups=cats.reduce((s,c)=>s+c.brands.length,0);
+  const first=!current&&!q;
+  return <main className="ps" id="top">
+    <header className="ps-header"><div className="ps-wrap">
+      <button className="ps-logo" onClick={()=>go()}>
+        <Image src="/prime.png" width={46} height={46} unoptimized alt=""/>
+        <span>{shop.name}<small>Prime Support</small></span>
+      </button>
+      <nav aria-label="Main">
+        <button onClick={()=>go()}>Catalog</button><a href="#support">Support</a><a href="/admin">Admin</a>
+      </nav>
+      <a className="ps-download" href="/api/app/latest" download><Download/> <span>Download APK</span></a>
+    </div></header>
+    <div className="ps-wrap">
+      <section className={"ps-banner"+(first?"":" ps-compact")}>
+        {first&&<Image className="ps-hero-art" src="/parts.svg" alt="" width={440} height={310} unoptimized priority/>}
+        <div className="ps-banner-content">
+          {first?<><div className="ps-kicker"><span className={live?"ps-live":""}/>{live?"Live catalog":"Local catalog"} <i/> {total.toLocaleString("en-IN")} entries</div>
+          <h1>Find compatible parts</h1></>:<button className="ps-back" onClick={back}><ArrowLeft/>{group?title(category):"All categories"}</button>}
+          <div className="ps-search"><Search/><input ref={input} aria-label="Search catalog" placeholder={placeholder} value={query} maxLength={96} autoComplete="off"
+            onChange={e=>run(e.target.value)} onKeyDown={e=>{if(e.key==="Escape"){if(query)run("");else back()}if(e.key==="Enter") input.current?.blur()}}/>
+            {query?<button aria-label="Clear search" onClick={()=>{run("");input.current?.focus()}}><X/></button>:null}
           </div>
-        )}
-        <div className="hero-actions-row">
-          <a className="pill green" href={SHOP.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp Channel</a>
-          <a className="pill soft" href="/api/app/latest" download>Download APK</a>
-        </div>
-        <div className="hero-actions-row" style={{marginTop:"10px"}}>
-          <a className="pill insta" href={SHOP.instagram} target="_blank" rel="noopener noreferrer">Instagram · @prime_support_official</a>
+          {first&&<div className="ps-examples"><span>Try</span>{["Y20 folder","A15 glass","BLP923"].map(term=><button key={term} onClick={()=>run(term)}>{term}</button>)}</div>}
         </div>
       </section>
-
-      {!activeCategory && !query.trim() && (
-        <section className="categories-section">
-          <p className="eyebrow"><span className="eyebrow-dot" /> UNIVERSAL LIST 2027</p>
-          <h2>Categories</h2>
-          <p className="section-sub">{data.categories.length} categories · {data.categories.reduce((a, c) => a + c.brands.length, 0)} brands live</p>
-          <div className="category-grid">
-            {data.categories.map((cat, i) => (
-              <button key={cat.name} className="category-card" onClick={() => { setCategoryIndex(i); setBrandIndex(null); setQuery(""); }}>
-                <span className="cat-badge">{i + 1}.</span>
-                <span className="cat-body"><strong>{cat.name}</strong>
-                  <small>{cat.brands.length} brands · {cat.brands.reduce((a, b) => a + b.models.length, 0)} models</small></span>
-                <span className="cat-arrow">→</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {activeCategory && !activeBrand && (
-        <section className="categories-section">
-          <button className="back-btn" onClick={goHome}>← Back</button>
-          <h2>{activeCategory.name}</h2>
-          <p className="section-sub">{activeCategory.brands.length} brand groups</p>
-          <div className="search-shell" style={{marginTop:"10px"}}>
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search brand — e.g. vivo, redmi, samsung" />
-            {query && <button onClick={() => setQuery("")}>Clear</button>}
-          </div>
-          <div className="brand-grid">
-            {activeCategory.brands
-              .filter(b => !query.trim() || scoreString(`${activeCategory.name} ${b.name}`, norm(query), norm(query).split(" ")) >= 0)
-              .map(b => {
-                const realIdx = activeCategory.brands.findIndex(x => x.name === b.name);
-                return (
-                  <button key={b.name} className="category-card" onClick={() => { setBrandIndex(realIdx); setQuery(""); }}>
-                    <span className="cat-body"><strong>{b.name}</strong><small>{b.models.length} entries</small></span>
-                    <span className="cat-arrow">→</span>
-                  </button>
-                );
-              })}
-          </div>
-        </section>
-      )}
-
-      {activeBrand && (
-        <section className="categories-section">
-          <button className="back-btn" onClick={() => { setBrandIndex(null); setQuery(""); }}>← Back</button>
-          <h2>{activeBrand.name}</h2>
-          <p className="section-sub">{activeCategory?.name} · {brandModels.length} entries</p>
-          <div className="search-shell" style={{marginTop:"10px"}}>
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search model — e.g. y20 folder, y20 glass" />
-            {query && <button onClick={() => setQuery("")}>Clear</button>}
-          </div>
-          <div className="model-list">
-            {brandModels.length === 0 && <p className="empty">No verified match for &quot;{query}&quot;</p>}
-            {brandModels.map((m, i) => {
-              const isExact = m.toLowerCase() === query.trim().toLowerCase();
-              return (
-                <div key={i} className={isExact ? "model-card exact" : "model-card"}>
-                  {isExact && <span className="exact-tag">EXACT MATCH</span>}
-                  <HighlightMatch text={m} query={query} exact={isExact} />
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {!activeCategory && query.trim() && (
-        <section className="categories-section">
-          <h2>Search Results</h2>
-          <p className="section-sub">{globalHits.length} matches for &quot;{query}&quot;</p>
-          <div className="model-list">
-            {globalHits.length === 0 && <p className="empty">No verified match for &quot;{query}&quot;</p>}
-            {globalHits.map((h, i) => {
-              const isExact = h.model.toLowerCase() === query.trim().toLowerCase();
-              return (
-                <div key={i} className={isExact ? "model-card exact" : "model-card"}>
-                  {isExact && <span className="exact-tag">EXACT MATCH</span>}
-                  <HighlightMatch text={h.model} query={query} exact={isExact} />
-                  <small>{h.category} · {h.brand}</small>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <section id="support" className="support-section">
-        <h2>CONTACT &amp; SUPPORT</h2>
-        <strong>AJAY MOBILE SHOP</strong>
-        <p>{SHOP.address}</p>
-        <div className="support-row">
-          <a className="pill blue" href={`tel:${SHOP.phone1}`}>{SHOP.phone1}</a>
-          <a className="pill blue" href={`tel:${SHOP.phone2}`}>{SHOP.phone2}</a>
-          <a className="pill blue" href={`tel:${SHOP.phone3}`}>{SHOP.phone3}</a>
+      <section className="ps-section" aria-label="Parts catalog">
+        <div className="ps-heading"><div>
+          <h2>{first?"Browse categories":group?brand:current?title(category):"Search results"}</h2>
+          <p aria-live="polite">{first?cats.length+" categories · "+nGroups+" brand groups":results?filtered.length+" matching entries":groups.length+" brand groups"}</p>
         </div>
-        <div className="support-row" style={{marginTop:"10px"}}>
-          <a className="pill insta" href={SHOP.instagram} target="_blank" rel="noopener noreferrer">Follow @prime_support_official</a>
-        </div>
+        {!results&&<div className="ps-switch">{[LayoutGrid,List].map((Icon,i)=><button key={i} aria-label={i?"List view":"Grid view"} aria-pressed={list===!!i} onClick={()=>setList(!!i)}><Icon/></button>)}</div>}</div>
+        {first&&<div className={"ps-grid"+(list?" ps-list":"")}>{cats.map((c,i)=>{
+          const Icon=icons[i]??Layers3;
+          return <button className="ps-tile" key={c.name} onClick={()=>go(c.name)}>
+            <span className={"ps-icon tone-"+i%6}><Icon/></span>
+            <span className="ps-tiletext"><strong>{title(c.name)}</strong>
+            <small className={c.total?"":"ps-soon"}>{c.total?c.brands.length+" groups · ":""}{count(c.total)}</small></span>
+            <ChevronRight className="ps-next"/>
+          </button>})}</div>}
+        {current&&!group&&groups.length>0&&<div className={"ps-grid ps-brands"+(list||q?" ps-list":"")}>
+          {groups.map(b=><button className="ps-tile" key={b.name} onClick={()=>go(category,b.name)}>
+            <span className="ps-tiletext"><strong><Mark value={b.name} query={q}/></strong>
+            <small className={b.models.length?"":"ps-soon"}>{count(b.models.length)}</small></span><ChevronRight className="ps-next"/>
+          </button>)}</div>}
+        {results&&filtered.length>0&&<div className="ps-results">
+          {filtered.slice(0,limit).map((hit,i)=><ModelCard key={[q,hit.category.name,hit.brand.name,i].join("/")} top={!!q&&i===0} category={hit.category.name} brand={hit.brand.name} model={hit.model} query={q}/>)}
+          {limit<filtered.length&&<button className="ps-more" onClick={()=>setLimit(n=>n+24)}>Show more ({filtered.length-limit})</button>}
+        </div>}
+        {results&&q&&!filtered.length&&(!current||group||!groups.length)&&<div className="ps-blank"><Search/><strong>No matching model</strong><p>Check the model number or try another brand.</p><button onClick={()=>run("")}>Clear search</button></div>}
+        {!q&&((group?.pending&&limit>=filtered.length)||(current&&!current.brands.length))&&<div className="ps-blank"><Clock3/><strong>{SOON}</strong><p>New model details will appear here once added.</p></div>}
       </section>
-    </main>
-  );
+      <footer id="support"><div><h2>{shop.name}</h2><p><MapPin/>{shop.address}</p>
+        <div className="ps-calls">{shop.phones.map(n=><a key={n} href={"tel:"+n}><Phone/>{n}</a>)}</div></div>
+        <div className="ps-social"><a href={shop.whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle/>WhatsApp Channel<ArrowUpRight/></a>
+        <a href={shop.instagram} target="_blank" rel="noopener noreferrer"><Camera/>Instagram<ArrowUpRight/></a><a href="/admin">Admin sign in <ChevronRight/></a></div>
+      </footer>
+    </div>
+  </main>;
 }

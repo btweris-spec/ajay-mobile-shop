@@ -81,9 +81,16 @@ async function stopServer(child) {
 }
 
 async function main() {
-  assert.deepEqual(seedCounts, { categories: 14, brands: 87, models: 2623, blanks: 2, newLists: 425 });
+  assert.deepEqual(seedCounts, { categories: 15, brands: 103, models: 2264, blanks: 0, newLists: 0 });
+  assert.equal(storefrontEntries.filter(e=>e.model==="Coming soon").length,98);
+  assert.equal(searchCatalogEntries(storefrontEntries,"coming soon").length,0);
+  assert.equal(searchCatalogEntries(storefrontEntries,"fingerprint").length,0);
+  assert(searchCatalogEntries(storefrontEntries,"villaon v45s").length>0);
+  assert.match(searchCatalogEntries(storefrontEntries,"BN6D battery")[0].model,/Redmi Note 15 5G = Poco M8 5G/);
   assert(searchAdminCatalog(seed, "vivo folder").length > 0, "Admin catalog search should find an existing brand/category match.");
   assert(searchAdminCatalog(seed, "not a real catalog item").length === 0, "Admin search should return no matches for unrelated text.");
+  assert.match(searchCatalogEntries(storefrontEntries, "y20 folder")[0].model, /\by20\b/i);
+  assert.equal(searchCatalogEntries(storefrontEntries, "y20 folder").some(e=>/Y32 4G 2026/.test(e.model)),false);
   const queryChecks = [
     ["24 folder", (entry) => /folder|display|combo/i.test(entry.category.name) && /24/.test(entry.model)],
     ["vivo folder", (entry) => /folder|display|combo/i.test(entry.category.name) && /vivo/i.test(entry.brand.name)],
@@ -151,9 +158,9 @@ async function main() {
       categories: snapshot.catalog.categories.length,
       brands: snapshot.catalog.categories.reduce((sum, category) => sum + category.brands.length, 0),
       models: snapshot.catalog.categories.reduce((sum, category) => sum + category.brands.reduce((brandSum, brand) => brandSum + brand.models.length, 0), 0),
-    }, { categories: 14, brands: 87, models: 2623 }, "Database seed should preserve the complete current catalog.");
-    assert.equal(snapshot.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models)).filter((model) => model === "").length, 2);
-    assert.equal(snapshot.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models)).filter((model) => model === "New List").length, 425);
+    }, { categories: 15, brands: 103, models: 2264 }, "Database seed should preserve the complete current catalog.");
+    assert.equal(snapshot.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models)).filter((model) => model === "").length, 0);
+    assert.equal(snapshot.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models)).filter((model) => model === "New List").length, 0);
 
     const original = snapshot.catalog;
     let catalog = structuredClone(original);
@@ -199,8 +206,8 @@ async function main() {
     response = await fetch(`${origin}/api/admin/catalog`, { method: "PUT", headers: { ...authHeaders, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(catalog) });
     assert.equal(response.status, 200, "Brand deletion should publish.");
     snapshot = await response.json();
-    assert.equal(snapshot.catalog.categories.length, 14, "Temporary category deletion should restore the original count.");
-    assert.equal(snapshot.catalog.categories.reduce((sum, category) => sum + category.brands.length, 0), 87, "Temporary brand deletion should restore the original count.");
+    assert.equal(snapshot.catalog.categories.length, seedCounts.categories, "Temporary category deletion should restore the original count.");
+    assert.equal(snapshot.catalog.categories.reduce((sum, category) => sum + category.brands.length, 0), seedCounts.brands, "Temporary brand deletion should restore the original count.");
 
     catalog = structuredClone(snapshot.catalog);
     catalog.categories.push({ name: "ADMIN QA CATEGORY", brands: [{ name: "ADMIN QA CATEGORY BRAND", models: ["ADMIN QA CATEGORY MODEL"] }] });
@@ -217,7 +224,7 @@ async function main() {
     response = await fetch(`${origin}/api/admin/catalog`, { method: "PUT", headers: { ...authHeaders, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(catalog) });
     assert.equal(response.status, 200, "Category deletion should publish.");
     snapshot = await response.json();
-    assert.equal(snapshot.catalog.categories.length, 14, "Temporary category deletion should restore the original count.");
+    assert.equal(snapshot.catalog.categories.length, seedCounts.categories, "Temporary category deletion should restore the original count.");
     process.stdout.write("PASS category and brand create, edit and delete\n");
 
     const backup = await fetch(`${origin}/api/admin/backup`, { headers: authHeaders });
@@ -249,9 +256,9 @@ async function main() {
     assert.equal(afterRestart.revision, snapshot.revision, "Database revision should persist across a process restart.");
     assert(!JSON.stringify(afterRestart.catalog).includes("ADMIN QA MODEL"), "Temporary test rows should be absent after cleanup.");
     const restoredModels = afterRestart.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models));
-    assert.equal(restoredModels.length, 2623, "Original model row count should remain intact after CRUD tests.");
-    assert.equal(restoredModels.filter((model) => model === "").length, 2, "Blank catalog rows should remain intact after CRUD tests.");
-    assert.equal(restoredModels.filter((model) => model === "New List").length, 425, "New List placeholders should remain intact after CRUD tests.");
+    assert.equal(restoredModels.length, 2264, "Original model row count should remain intact after CRUD tests.");
+    assert.equal(restoredModels.filter((model) => model === "").length, 0, "Blank rows must stay absent after CRUD tests.");
+    assert.equal(restoredModels.filter((model) => model === "New List").length, 0, "New List placeholders must stay absent after CRUD tests.");
     const logout = await fetch(`${origin}/api/admin/logout`, { method: "POST", headers: { ...authHeaders, Origin: origin } });
     assert.equal(logout.status, 200);
     assert.match(logout.headers.get("set-cookie") || "", /Max-Age=0/);

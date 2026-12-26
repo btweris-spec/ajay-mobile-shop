@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 310" fill="none">
+<defs>
+ <linearGradient id="metal" x2=".24" y2="1"><stop stop-color="#acc8fc"/><stop offset=".18" stop-color="#345694"/><stop offset=".52" stop-color="#d5eaff"/><stop offset=".72" stop-color="#5376af"/><stop offset="1" stop-color="#7fa8ef"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="1" x2=".96" y2=".08"><stop stop-color="#142645"/><stop offset=".65" stop-color="#274675"/><stop offset="1" stop-color="#101c37"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#113092"/><stop offset=".48" stop-color="#1e76fa"/><stop offset=".66" stop-color="#5fcfff"/><stop offset="1" stop-color="#f0fcff"/></linearGradient>
+ <linearGradient id="satin" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#98f1ff"/><stop offset=".38" stop-color="#3473ff"/><stop offset=".68" stop-color="#0f3097"/><stop offset=".95" stop-color="#0b1d52"/></linearGradient>
+ <linearGradient id="foil"><stop stop-color="#ed8d21"/><stop offset=".55" stop-color="#ffe8b4"/><stop offset="1" stop-color="#ffad2f"/></linearGradient>
+ <radialGradient id="lens"><stop stop-color="#79e9ff"/><stop offset=".22" stop-color="#153755"/><stop offset=".45" stop-color="#081422"/><stop offset=".85" stop-color="#2b4a8f"/><stop offset="1" stop-color="#071731"/></radialGradient>
+ <clipPath id="mask"><rect x="6" y="6" width="138" height="268" rx="20"/></clipPath>
+ <pattern id="pins" width="4" height="7" patternUnits="userSpaceOnUse"><path d="M1 0V7" stroke="#dc8728" stroke-width="1.4"/></pattern>
+ <g id="case">
+  <rect y="7" width="150" height="280" rx="26" fill="url(#metal)" stroke="#131d39" stroke-width="2"/>
+  <rect width="150" height="280" rx="26" fill="#0a1830" stroke="url(#metal)" stroke-width="3"/>
+  <rect x="5" y="5" width="140" height="270" rx="21" fill="url(#blue)" stroke="#3d5e90"/>
+  <path d="M49 282h16m22 0h15" stroke="#132853" stroke-width="3" stroke-linecap="round"/>
+  <rect x="69" y="280.5" width="14" height="4" rx="2" fill="#071122"/>
+ </g>
+ <g id="cam"><circle r="16" fill="#071423" stroke="#89add7" stroke-width="2"/><circle r="11" fill="url(#lens)"/><circle cx="-3" cy="-4" r="2" fill="#abd8ff" opacity=".8"/></g>
+</defs>
+<g opacity=".48" stroke="#83b7ff" stroke-width="1">
+ <path d="M42 98h27l38-39h60M259 276h53l42-42h58M370 124l20-20h35" stroke-dasharray="4 5"/>
+ <circle cx="42" cy="98" r="4"/><circle cx="412" cy="234" r="4"/><circle cx="425" cy="104" r="4"/>
+ <path d="M92 215v14m-7-7h14M292 18v14m-7-7h14M407 160v12m-6-6h12M172 268v14m-7-7h14"/>
+</g>
+<g transform="matrix(.93 .32 -.51 .595 271 66)">
+ <use href="#case"/>
+ <path d="M17 23h79v20h37v39H98V70H72V49H17Z" fill="#176780" stroke="#6fbdc9"/>
+ <rect x="20" y="68" width="108" height="166" rx="8" fill="#071a33" stroke="#507eb7"/>
+ <rect x="24" y="73" width="100" height="155" rx="6" fill="url(#blue)" stroke="#264878"/>
+ <path d="M31 82h87M31 219h87" stroke="#657da6"/>
+ <path d="M29 40h16l13 22v97l20 17v70h-15v-61l-20-18V66Z" fill="url(#foil)"/>
+ <path d="M35 41l15 22v99l20 18v62" stroke="#9b521b" stroke-width="2"/>
+ <path d="M17 236h50v11h19v-11h47v17l-13 12H30l-13-12Z" fill="#067b91" stroke="#90c8df"/>
+ <path d="M34 242h26m34 1h28m-88 6h26m34 0h28" stroke="#f6c35c" stroke-width="3"/>
+ <rect x="57" y="250" width="36" height="19" rx="4" fill="url(#metal)"/>
+ <rect x="59" y="262" width="32" height="5" rx="2" fill="#0a1524"/>
+ <use href="#cam" x="115" y="28"/><use href="#cam" x="115" y="63"/>
+</g>
+<g transform="matrix(.93 .32 -.51 .595 216 42)">
+ <path d="M26 4H124Q150 4 150 30V258Q150 284 124 284H26Q0 284 0 258V30Q0 4 26 4ZM28 16Q11 16 11 34V250Q11 269 29 269H121Q139 269 139 250V34Q139 16 122 16Z" fill-rule="evenodd" fill="#21406e" stroke="#729ada" stroke-width="2"/>
+ <path d="M26 0H124Q150 0 150 26V254Q150 280 124 280H26Q0 280 0 254V26Q0 0 26 0ZM28 12Q11 12 11 30V246Q11 265 29 265H121Q139 265 139 246V30Q139 12 122 12Z" fill-rule="evenodd" fill="url(#metal)" stroke="#d4e8fc" stroke-width="1.5"/>
+ <path d="M53 6h42M60 273h30" stroke="#192e51" stroke-width="4" stroke-linecap="round"/>
+ <path d="M142 98V145L123 164H74V198H60V151H116L129 138V98Z" fill="url(#foil)" stroke="#6c3d15"/>
+ <rect x="52" y="190" width="30" height="14" rx="3" fill="#192239" stroke="#5c6d8b"/><rect x="55" y="193" width="24" height="8" fill="url(#pins)"/>
+</g>
+<g transform="matrix(.93 .32 -.51 .595 157 17)">
+ <use href="#case"/>
+ <g clip-path="url(#mask)">
+  <rect width="150" height="280" fill="url(#glass)"/>
+  <path d="M-19 153Q74 131 70 78T113 -5H-10Z" fill="url(#satin)"/>
+  <path d="M157 52C132 121 47 91 41 183S3 263 -10 266V295H160Z" fill="url(#satin)"/>
+  <path d="M169 82C102 168 31 99 23 259C49 154 121 200 169 82Z" fill="url(#glass)"/>
+  <path d="M170 111C127 222 51 164 29 289H176Z" fill="url(#glass)"/>
+  <path d="M145 150C129 218 66 200 59 280H156Z" fill="url(#satin)"/>
+  <path d="M150 86Q132 134 96 146T39 202" stroke="#e9fcff" opacity=".6" stroke-width="2"/>
+  <circle cx="75" cy="16" r="5" fill="#09172b" stroke="#88addd"/>
+ </g>
+</g>
+</svg>

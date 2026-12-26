@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import initialCatalog from "@/data/compatibility.json";
@@ -26,7 +26,11 @@ type CatalogRepository = {
   restore: (backupBytes: Uint8Array) => Promise<CatalogSnapshot>;
 };
 
-const repositoryPromises = new Map<string, Promise<CatalogRepository>>();
+// Next may load different route bundles in the same Node process.
+const container = globalThis as typeof globalThis & {
+  ajayCatalogRepositories?: Map<string, Promise<CatalogRepository>>;
+};
+const repositoryPromises = container.ajayCatalogRepositories ??= new Map<string, Promise<CatalogRepository>>();
 const initialData = initialCatalog as Catalog;
 
 export function isCatalog(value: unknown): value is Catalog {
@@ -98,7 +102,25 @@ async function createRepository(databasePath: string): Promise<CatalogRepository
     }
   }
 
-  if (!fileBytes) await persist();
+  if (!fileBytes || !existing[0]?.values.length) {
+    await persist();
+  } else {
+    // Only the two reviewed old catalogs qualify. Preserve any subsequent admin edits.
+    const old = readSnapshot();
+    const digest = createHash("sha256").update(JSON.stringify(old.catalog)).digest("hex");
+    const reviewed = (old.revision === 12 && digest === "e08969431ddb90b5a552227bd661a52e273bef07433c22b81c2edb74925ddd59")
+      || (old.revision === 1 && digest === "6943ce71bd7e4df7766565fdf130553422ee89689d9c9f8d1f70fa41dbc1454d");
+    if (reviewed) {
+      if (!isCatalog(initialData)) throw new Error("Invalid release catalog");
+      await writeFile(databasePath + ".before-prime-3.5-" + randomUUID() + ".sqlite", fileBytes,
+        {mode: 0o600, flag: "wx"});
+      db.run("UPDATE catalog_state SET catalog_json = ?, revision = revision + 1, updated_at = ? WHERE id = 1", [
+        JSON.stringify(initialData), new Date().toISOString(),
+      ]);
+      await persist();
+      console.info("Prime Support 3.5 backup saved and catalog upgraded from revision", old.revision);
+    }
+  }
 
   function readSnapshot(): CatalogSnapshot {
     const rows = db.exec("SELECT catalog_json, revision, updated_at FROM catalog_state WHERE id = 1");
