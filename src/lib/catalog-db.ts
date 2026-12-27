@@ -118,13 +118,13 @@ async function createRepository(databasePath: string): Promise<CatalogRepository
       || (old.revision === 1 && digest === "6943ce71bd7e4df7766565fdf130553422ee89689d9c9f8d1f70fa41dbc1454d");
     if (reviewed) {
       if (!isCatalog(initialData)) throw new Error("Invalid release catalog");
-      await writeFile(databasePath + ".before-prime-3.5.1-" + randomUUID() + ".sqlite", fileBytes,
+      await writeFile(databasePath + ".before-combo-upgrade-" + randomUUID() + ".sqlite", fileBytes,
         {mode: 0o600, flag: "wx"});
       db.run("UPDATE catalog_state SET catalog_json = ?, revision = revision + 1, updated_at = ? WHERE id = 1", [
         JSON.stringify(initialData), new Date().toISOString(),
       ]);
       await persist();
-      console.info("Prime Support 3.5.1 backup saved and catalog upgraded from revision", old.revision);
+      console.info("Combo Solution backup saved and catalog upgraded from revision", old.revision);
     }
   }
 
@@ -203,13 +203,13 @@ async function createRepository(databasePath: string): Promise<CatalogRepository
           await writeFile(databasePath+".before-live-"+randomUUID()+".sqlite",Buffer.from(db.export()),{flag:"wx",mode:0o600});
         }
         await commit(changed?catalog:null,incoming,unchanged?null:changes);
-        if(changed) console.info("Prime Support sync published",readSnapshot().revision,changes);
+        if(changed) console.info("Combo Solution sync published",readSnapshot().revision,changes);
       });
-      if(!status.successAt || status.error) console.info("Prime Support live feed connected");
+      if(!status.successAt || status.error) console.info("Combo Solution live feed connected");
       status.successAt=new Date().toISOString();
       status.error=null;
     } catch(error) {
-      if(!status.error) console.warn("Prime Support feed unavailable. Keeping last catalog.",error instanceof Error?error.message:"Unknown error");
+      if(!status.error) console.warn("Combo Solution feed unavailable. Keeping last catalog.",error instanceof Error?error.message:"Unknown error");
       status.error="Source unavailable or incomplete. The last saved catalog is still live.";
     } finally {
       status.checkedAt=new Date().toISOString();

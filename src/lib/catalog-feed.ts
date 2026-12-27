@@ -17,7 +17,7 @@ export type SyncStatus = {
 export async function fetchSource(valid:(value:unknown)=>value is AdminCatalog) {
   const response=await fetch(url+"?t="+Date.now(),{
     cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000),
-    headers:{Accept:"application/json","User-Agent":"PrimeSupport-Catalog/3.6 (+https://rajmobile.shop)"}
+    headers:{Accept:"application/json","User-Agent":"ComboSolution-Catalog/3.7 (+https://rajmobile.shop)"}
   });
   if(!response.ok || !response.body || Number(response.headers.get("content-length"))>limit) throw new Error("Feed unavailable");
   const reader=response.body.getReader();

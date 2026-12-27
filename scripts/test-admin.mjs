@@ -9,20 +9,16 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
-const { searchAdminCatalog } = (() => {
-  const source = require("node:fs").readFileSync("src/lib/admin-catalog.ts", "utf8");
+function loadLib(name,resolve=require) {
+  const source = require("node:fs").readFileSync("src/lib/"+name+".ts", "utf8");
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const compiledModule = { exports: {} };
-  new Function("exports", "require", "module", compiled)(compiledModule.exports, require, compiledModule);
+  new Function("exports", "require", "module", compiled)(compiledModule.exports, resolve, compiledModule);
   return compiledModule.exports;
-})();
-const { searchCatalogEntries } = (() => {
-  const source = require("node:fs").readFileSync("src/lib/catalog-search.ts", "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const compiledModule = { exports: {} };
-  new Function("exports", "require", "module", compiled)(compiledModule.exports, require, compiledModule);
-  return compiledModule.exports;
-})();
+}
+const search = loadLib("catalog-search");
+const { searchCatalogEntries, partName } = search;
+const { searchAdminCatalog } = loadLib("admin-catalog", name => name === "./catalog-search" ? search : require(name));
 
 const seed = JSON.parse(await readFile("src/data/compatibility.json", "utf8"));
 const storefrontEntries = seed.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models.map((model) => ({ category, brand, model }))));
@@ -81,10 +77,24 @@ async function stopServer(child) {
 }
 
 async function main() {
-  assert.deepEqual(seedCounts, { categories: 15, brands: 103, models: 2264, blanks: 0, newLists: 0 });
-  assert.equal(storefrontEntries.filter(e=>e.model==="Coming soon").length,98);
+  assert.deepEqual(seedCounts, { categories: 15, brands: 104, models: 2281, blanks: 0, newLists: 0 });
+  assert.equal(storefrontEntries.filter(e=>e.model==="Coming soon").length,99);
   assert.equal(searchCatalogEntries(storefrontEntries,"coming soon").length,0);
-  assert.equal(searchCatalogEntries(storefrontEntries,"fingerprint").length,0);
+  assert.equal(searchCatalogEntries(storefrontEntries,"fingerprint").length,1);
+  const flex = searchCatalogEntries(storefrontEntries,"charging flex");
+  assert.equal(flex.length,8);
+  for (const query of ["PCB", "p.c.b.", "charging pcb", "charging patta", "main flex"]) {
+    assert.deepEqual(searchCatalogEntries(storefrontEntries,query).map(e=>e.model).sort(),flex.map(e=>e.model).sort());
+    assert(searchAdminCatalog(seed,query).every(e=>/charging flex/i.test(e.category)));
+    assert(searchAdminCatalog(seed,query).some(e=>/14x/i.test(e.model)));
+  }
+  assert.equal(partName(partName("MAIN FLEX / CHARGING FLEX")), "MAIN FLEX / CHARGING FLEX / PCB");
+  assert.equal(partName("CHARGING SUB BOARD"), "CHARGING SUB BOARD");
+  assert.match(searchCatalogEntries(storefrontEntries,"14x pcb")[0].model,/Realme 14x/i);
+  assert.match(searchCatalogEntries(storefrontEntries,"subboard")[0].category.name,/charging sub board/i);
+  assert.match(searchCatalogEntries(storefrontEntries,"charging board")[0].category.name,/charging sub board/i);
+  assert.match(searchCatalogEntries(storefrontEntries,"screen guard")[0].category.name,/glass guard/i);
+  assert.match(searchCatalogEntries(storefrontEntries,"finger print")[0].category.name,/fingerprint/i);
   assert(storefrontEntries.every(e=>!/\b(?:mobile|mobail|tel[ei]com|shop|spare|agency|communication|enterprise|itworld|folders)\b/i.test(e.model)), "Unexpected shop label");
   assert.match(searchCatalogEntries(storefrontEntries,"BA90 battery")[0].model,/Vivo Y300i 5G = Iqoo Z10x 5G/);
   assert(searchCatalogEntries(storefrontEntries,"villaon v45s").length>0);
@@ -160,7 +170,7 @@ async function main() {
       categories: snapshot.catalog.categories.length,
       brands: snapshot.catalog.categories.reduce((sum, category) => sum + category.brands.length, 0),
       models: snapshot.catalog.categories.reduce((sum, category) => sum + category.brands.reduce((brandSum, brand) => brandSum + brand.models.length, 0), 0),
-    }, { categories: 15, brands: 103, models: 2264 }, "Database seed should preserve the complete current catalog.");
+    }, { categories: 15, brands: 104, models: 2281 }, "Database seed should preserve the complete current catalog.");
     assert.equal(snapshot.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models)).filter((model) => model === "").length, 0);
     assert.equal(snapshot.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models)).filter((model) => model === "New List").length, 0);
 
@@ -258,7 +268,7 @@ async function main() {
     assert.equal(afterRestart.revision, snapshot.revision, "Database revision should persist across a process restart.");
     assert(!JSON.stringify(afterRestart.catalog).includes("ADMIN QA MODEL"), "Temporary test rows should be absent after cleanup.");
     const restoredModels = afterRestart.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models));
-    assert.equal(restoredModels.length, 2264, "Original model row count should remain intact after CRUD tests.");
+    assert.equal(restoredModels.length, 2281, "Original model row count should remain intact after CRUD tests.");
     assert.equal(restoredModels.filter((model) => model === "").length, 0, "Blank rows must stay absent after CRUD tests.");
     assert.equal(restoredModels.filter((model) => model === "New List").length, 0, "New List placeholders must stay absent after CRUD tests.");
     const logout = await fetch(`${origin}/api/admin/logout`, { method: "POST", headers: { ...authHeaders, Origin: origin } });

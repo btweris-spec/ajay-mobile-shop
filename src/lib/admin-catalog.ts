@@ -1,3 +1,5 @@
+import {normalizeText, partName, searchTokens} from "./catalog-search";
+
 export type AdminCatalog = {
   categories: Array<{ name: string; brands: Array<{ name: string; models: string[] }> }>;
 };
@@ -11,20 +13,16 @@ export type AdminCatalogEntry = {
   model: string;
 };
 
-function searchableText(value: string) {
-  return value.normalize("NFKD").toLocaleLowerCase("en-IN").replace(/[^a-z0-9]+/g, " ").trim();
-}
-
 export function searchAdminCatalog(catalog: AdminCatalog, query: string, limit = 200) {
-  const needle = searchableText(query);
-  if (!needle) return [];
-  const terms = needle.split(" ");
+  const terms = searchTokens(query);
+  if (!terms.length) return [];
   const entries: AdminCatalogEntry[] = [];
   catalog.categories.forEach((category, categoryIndex) => {
+    const name = partName(category.name);
     category.brands.forEach((brand, brandIndex) => {
       brand.models.forEach((model, modelIndex) => {
         if (!model.trim()) return;
-        const searchable = searchableText(`${category.name} ${brand.name} ${model}`);
+        const searchable = normalizeText(`${name} ${brand.name} ${model}`);
         if (terms.every((term) => searchable.includes(term))) {
           entries.push({ categoryIndex, brandIndex, modelIndex, category: category.name, brand: brand.name, model });
         }

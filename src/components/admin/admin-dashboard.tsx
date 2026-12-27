@@ -8,6 +8,7 @@ import {
   DatabaseBackup, Download, Eye, EyeOff, FolderOpen, Layers3, ListChecks, LogOut,
   Pencil, Plus, RefreshCw, Search, ShieldCheck, Smartphone, Trash2, Upload, X
 } from "lucide-react";
+import {partName} from "@/lib/catalog-search";
 import {searchAdminCatalog, type AdminCatalogEntry} from "@/lib/admin-catalog";
 import {isPending,SOON,withoutShopLabels} from "@/lib/catalog-clean";
 import type {CatalogSnapshot} from "@/lib/catalog-db";
@@ -100,11 +101,11 @@ export default function AdminDashboard(){
     function back(){
       if(editing){
         if(busy || (editor?.value!==editor?.original && !confirm("Discard unsaved changes?"))){
-          history.pushState({primeEditor:true},"");
+          history.pushState({comboEditor:true},"");
           return;
         }
         setEditor(null);setError("");setConflict(false);
-      } else if(!history.state?.primeSearch) {setQuery("");setLimit(30);}
+      } else if(!history.state?.comboSearch) {setQuery("");setLimit(30);}
     }
     function before(event:BeforeUnloadEvent){
       if(editor && editor.value!==editor.original){event.preventDefault();event.returnValue=true;}
@@ -126,7 +127,7 @@ export default function AdminDashboard(){
     try{
       await request("logout",{method:"POST"});
       setSnap(null);setCi(0);setBi(0);setQuery("");setError("");setInfo("");
-      if(history.state?.primeSearch) history.back();
+      if(history.state?.comboSearch) history.back();
     }catch(e){setError(err(e));}finally{setBusy(false);}
   }
   async function checkNow(){
@@ -138,21 +139,21 @@ export default function AdminDashboard(){
     }catch(e){setError(err(e));}finally{setBusy(false);}
   }
   function updateSearch(value:string){
-    if(value.trim()&&!searching) history.pushState({primeSearch:true},"");
-    if(!value.trim()&&searching && history.state?.primeSearch) history.back();
+    if(value.trim()&&!searching) history.pushState({comboSearch:true},"");
+    if(!value.trim()&&searching && history.state?.comboSearch) history.back();
     setQuery(value);setLimit(30);
   }
   function open(op:Op,entry?:AdminCatalogEntry,backup?:File){
     const value=op==="edit"?entry?.model??"":op==="renameCategory"?cat?.name??"":op==="renameBrand"?group?.name??"":"";
     setError("");setInfo("");setConflict(false);
-    history.pushState({primeEditor:true,primeSearch:searching},"");
+    history.pushState({comboEditor:true,comboSearch:searching},"");
     setEditor({op,category:entry?.categoryIndex??ci,brand:entry?.brandIndex??bi,row:entry?.modelIndex??0,original:value,value,file:backup});
   }
   function dismiss(saved=false){
     if(!saved && editor && editor.value!==editor.original && !confirm("Discard unsaved changes?"))return;
     dialog.current?.close();
     setEditor(null);setConflict(false);setError("");
-    if(history.state?.primeEditor) history.back();
+    if(history.state?.comboEditor) history.back();
   }
   function choose(e:ChangeEvent<HTMLInputElement>){
     const backup=e.target.files?.[0];e.target.value="";
@@ -219,14 +220,14 @@ export default function AdminDashboard(){
     }catch(e){setError(err(e));}finally{setBusy(false);}
   }
 
-  const mark=<Image src="/prime.png" width={40} height={40} unoptimized alt=""/>;
+  const mark=<Image src="/combo-solution.png" width={40} height={40} unoptimized alt=""/>;
   if(checking)return <main className="pa pa-center"><p>Opening catalog…</p></main>;
   if(!snap)return <main className="pa pa-center">
     <section className="pa-login">
-      <div className="pa-art">{mark}<span>PRIME SUPPORT</span><ShieldCheck/></div>
+      <div className="pa-art">{mark}<span>Combo Solution</span><ShieldCheck/></div>
       <div className="pa-pad">
         <h1>Admin sign in</h1>
-        <p>Manage the parts catalog for Ajay Mobile Shop and Prime Support.</p>
+        <p>Manage the parts catalog for Ajay Mobile Shop and Combo Solution.</p>
         <form onSubmit={login}>
           <label htmlFor="admin-password">Admin password</label>
           <div className="pa-password"><input id="admin-password" name="password" type={reveal?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/>
@@ -247,7 +248,7 @@ export default function AdminDashboard(){
   const stats=[["Categories",FolderOpen],["Brand groups",Layers3],["Live entries",ListChecks],["Pending groups",Clock3]] as const;
   return <main className="pa">
     <header className="pa-head"><div className="pa-wrap">
-      <Link href="/" className="pa-logo">{mark}<span>Prime Support<small>Catalog admin</small></span></Link>
+      <Link href="/" className="pa-logo">{mark}<span>Combo Solution<small>Catalog admin</small></span></Link>
       <div className="pa-buttons">
         <Link href="/" title="View catalog" aria-label="View catalog"><ArrowUpRight/><span>View catalog</span></Link>
         <a href="/api/admin/backup" aria-label="Download backup" title="Download backup"><Download/><span>Backup</span></a>
@@ -259,7 +260,7 @@ export default function AdminDashboard(){
     <div className="pa-wrap">
       <section className="pa-hero">
         <div><div className="pa-eyebrow"><i className={sync?.successAt&&!sync.error?"ok":""}/>{sync?.automatic?"Auto sync · "+sync.intervalSeconds+"s":"Manual sync"}</div>
-        <h1>Catalog manager</h1><p>Combo Support · {sync?.successAt?"Checked "+when(sync.successAt):"Waiting for first check"}</p></div>
+        <h1>Catalog manager</h1><p>Source feed · {sync?.successAt?"Checked "+when(sync.successAt):"Waiting for first check"}</p></div>
         <button className="pa-sync" onClick={checkNow} disabled={busy}><RefreshCw/> {busy?"Checking…":"Sync now"}</button>
       </section>
       <section className="pa-stats">{stats.map(([name,Icon],i)=><div key={name}><Icon/><span>{name}</span><strong>{counts[i].toLocaleString("en-IN")}</strong></div>)}</section>
@@ -270,7 +271,7 @@ export default function AdminDashboard(){
         <aside className="pa-side">
           <div className="pa-row"><h2>Categories</h2><button aria-label="Add category" onClick={()=>open("addCategory")}><Plus/></button></div>
           {snap.catalog.categories.map((c,i)=><button className="pa-link" aria-current={!searching && ci===i} key={i} onClick={()=>{setCi(i);setBi(0);setLimit(30);updateSearch("");}}>
-            <span>{label(c.name)}</span><small>{c.brands.length}</small>
+            <span>{label(partName(c.name))}</span><small>{c.brands.length}</small>
           </button>)}
         </aside>
         <section className="pa-panel">
@@ -290,7 +291,7 @@ export default function AdminDashboard(){
                 </div>
                 <select id={"pa-"+name.replace(" ","")} value={isCategory?ci:bi} disabled={!list.length} onChange={e=>{const i=Number(e.target.value);if(isCategory){setCi(i);setBi(0);}else setBi(i);setLimit(30);}}>
                   {!list.length&&<option value={0}>No {isCategory?"categories":"brand groups"}</option>}
-                  {list.map((item,i)=><option key={i} value={i}>{isCategory?label(item.name):item.name}</option>)}
+                  {list.map((item,i)=><option key={i} value={i}>{isCategory?label(partName(item.name)):item.name}</option>)}
                 </select>
               </div>;
             })}
@@ -300,7 +301,7 @@ export default function AdminDashboard(){
             {!searching&&<button className="pa-primary" onClick={()=>open("add")} disabled={!group||busy}><Plus/> Add models</button>}
           </div>
           {items.slice(0,limit).map(item=><article key={[item.categoryIndex,item.brandIndex,item.modelIndex].join("/")} className="pa-item">
-            <div><small>{searching?label(item.category)+" / "+item.brand:"Row "+(item.modelIndex+1)}</small>
+            <div><small>{searching?label(partName(item.category))+" / "+item.brand:"Row "+(item.modelIndex+1)}</small>
               {isPending(item.model)?<b>Coming soon</b>:<p>{label(item.model)}</p>}</div>
             <div className="pa-actions"><button disabled={busy} aria-label={"Edit row "+(item.modelIndex+1)} onClick={()=>open("edit",item)}><Pencil/></button>
               <button disabled={busy} aria-label={"Delete row "+(item.modelIndex+1)} onClick={()=>open("delete",item)}><Trash2/></button></div>
@@ -315,9 +316,9 @@ export default function AdminDashboard(){
       <form onSubmit={save}>
         <div className="pa-row"><h2>{titles[editor.op]}</h2><button type="button" aria-label="Close editor" disabled={busy} onClick={()=>dismiss()}><X/></button></div>
         {restore?<p>Replace the current catalog with {editor.file?.name}? This publishes the backup immediately.</p>:del?
-          <p>Delete {editor.op==="delete"?selected?.models[editor.row]:editor.op==="deleteCategory"?target?.name+" and all its groups":selected?.name+" and all its models"}?</p>:
+          <p>Delete {editor.op==="delete"?selected?.models[editor.row]:editor.op==="deleteCategory"?partName(target?.name??"")+" and all its groups":selected?.name+" and all its models"}?</p>:
           editor.op==="add"||editor.op==="edit"?<>
-            <p>{target?.name} / {selected?.name}</p>
+            <p>{partName(target?.name??"")} / {selected?.name}</p>
             <label htmlFor="pa-model">{editor.op==="add"?"One model list per line":"Compatibility details"}</label>
             <textarea id="pa-model" rows={6} autoFocus placeholder="Vivo Y20 = Vivo Y20G" required value={editor.value} onChange={e=>setEditor({...editor,value:e.target.value})}/>
             <p>Use “Coming soon” for a pending entry.</p>

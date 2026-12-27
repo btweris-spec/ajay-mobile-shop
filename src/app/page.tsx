@@ -5,7 +5,7 @@ import Image from "next/image";
 import {Smartphone, ShieldCheck, Layers3, Cpu, BatteryCharging, Scan, SmartphoneNfc, Power, PlugZap, CardSim, Camera, Speaker, PanelsTopLeft, Cable, Fingerprint, Search, X, ChevronRight, ArrowLeft, Download, MessageCircle, Phone, MapPin, Copy, Check, ArrowUpRight, Clock3, List, LayoutGrid, RefreshCw, Shield} from "lucide-react";
 import seed from "@/data/compatibility.json";
 import {cleanCatalog, SOON} from "@/lib/catalog-clean";
-import {searchCatalogEntries, searchTokens} from "@/lib/catalog-search";
+import {partName, searchCatalogEntries, searchTokens} from "@/lib/catalog-search";
 import type {AdminCatalog} from "@/lib/admin-catalog";
 import {usePartsNavigation} from "./use-parts-navigation";
 import "./store.css";
@@ -14,13 +14,13 @@ const shop = {
   name: "Ajay Mobile Shop", address:"Banduk Wali Gali, Ghanta Ghar, Raebareli, Uttar Pradesh 229001",
   phones:["9651198682","7992173502","7889275113"],
   whatsapp:"https://whatsapp.com/channel/0029Vb9JVypDzgT84vHgL13P",
-  instagram:"https://instagram.com/prime_support_official"
+  instagram:"https://www.instagram.com/combo_solution/"
 };
 const icons = [Smartphone,ShieldCheck,Layers3,Cpu,BatteryCharging,Scan,SmartphoneNfc,Power,PlugZap,CardSim,Camera,Speaker,PanelsTopLeft,Cable,Fingerprint];
 const serial = /^\d+(?:\s*\.\s*|\s+)/;
 function title(name:string) {
-  return name.replace(serial,"").replace(/\s*\/\s*/g," / ").replace(/ LIST$/i,"").toLowerCase()
-    .replace(/\b[a-z]/g, s=>s.toUpperCase()).replace(/\b(Sim|Oca|Lcd|Usb|Uv)\b/g,s=>s.toUpperCase());
+  return partName(name).replace(serial,"").replace(/\s*\/\s*/g," / ").replace(/ LIST$/i,"").toLowerCase()
+    .replace(/\b[a-z]/g, s=>s.toUpperCase()).replace(/\b(Sim|Oca|Lcd|Usb|Uv|Pcb)\b/g,s=>s.toUpperCase());
 }
 function count(n:number) { return n === 0 ? SOON : n.toLocaleString("en-IN")+(n===1?" entry":" entries"); }
 function Mark({value,query}:{value:string;query:string}) {
@@ -126,14 +126,14 @@ export default function Home(){
   return <main className="ps" id="top">
     <header className="ps-header"><div className="ps-wrap">
       <button className="ps-logo" onClick={()=>go()}>
-        <Image src="/prime.png" width={46} height={46} unoptimized alt=""/>
-        <span>{shop.name}<small>Prime Support</small></span>
+        <Image src="/combo-solution.png" width={46} height={46} unoptimized alt=""/>
+        <span>Combo Solution<small>{shop.name}</small></span>
       </button>
       <nav aria-label="Main">
         <button onClick={()=>go()}>Catalog</button><a href="#support">Support</a><a href="/admin">Admin</a>
       </nav>
       <a className="ps-admin-mobile" href="/admin" aria-label="Admin panel"><Shield/></a>
-      <a className="ps-download" href="/api/app/latest" download><Download/> <span>Download APK</span></a>
+      <a className="ps-download" href="/api/app/latest" download="Combo Solution.apk" aria-label="Download Combo Solution APK"><Download/> <span>Download APK</span></a>
     </div></header>
     <div className="ps-wrap">
       <section className={"ps-banner"+(first?"":" ps-compact")}>
@@ -145,7 +145,7 @@ export default function Home(){
             onChange={e=>run(e.target.value)} onKeyDown={e=>{if(e.key==="Escape"){if(!first)back()}if(e.key==="Enter") input.current?.blur()}}/>
             {query?<button aria-label="Clear search" onClick={()=>{run("")}}><X/></button>:null}
           </div>
-          {first&&<div className="ps-examples"><span>Try</span>{["Y20 folder","A15 glass","BLP923"].map(term=><button key={term} onClick={()=>run(term)}>{term}</button>)}</div>}
+          {first&&<div className="ps-examples"><span>Try</span>{["Y20 folder","PCB","BLP923"].map(term=><button key={term} onClick={()=>run(term)}>{term}</button>)}</div>}
         </div>
       </section>
       <div className="ps-sync">
@@ -155,7 +155,7 @@ export default function Home(){
       <section className="ps-section" aria-label="Parts catalog">
         <div className="ps-heading"><div>
           <h2>{first?"Browse categories":group?brand:current?title(category):"Search results"}</h2>
-          <p aria-live="polite">{first?cats.length+" categories · "+nGroups+" brand groups":results?filtered.length+" matching entries":groups.length+" brand groups"}</p>
+          <p aria-live="polite">{first?cats.length+" categories · "+nGroups+" brand groups":results?(filtered.length===1?"1 matching entry":filtered.length+" matching entries"):groups.length+" brand groups"}</p>
         </div>
         {!results&&<div className="ps-switch">{[LayoutGrid,List].map((Icon,i)=><button key={i} aria-label={i?"List view":"Grid view"} aria-pressed={list===!!i} onClick={()=>setList(!!i)}><Icon/></button>)}</div>}</div>
         {first&&<div className={"ps-grid"+(list?" ps-list":"")}>{cats.map((c,i)=>{
@@ -184,7 +184,7 @@ export default function Home(){
       <footer id="support"><div><h2>{shop.name}</h2><p><MapPin/>{shop.address}</p>
         <div className="ps-calls">{shop.phones.map(n=><a key={n} href={"tel:"+n}><Phone/>{n}</a>)}</div></div>
         <div className="ps-social"><a href={shop.whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle/>WhatsApp Channel<ArrowUpRight/></a>
-        <a href={shop.instagram} target="_blank" rel="noopener noreferrer"><Camera/>Instagram<ArrowUpRight/></a><a href="/admin">Admin sign in <ChevronRight/></a></div>
+        <a href={shop.instagram} target="_blank" rel="noopener noreferrer"><Camera/>@combo_solution<ArrowUpRight/></a><a href="/admin">Admin sign in <ChevronRight/></a></div>
       </footer>
     </div>
   </main>;

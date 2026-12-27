@@ -1,32 +1,17 @@
 import { NextResponse } from "next/server";
+import { apkUrl, getAppRelease } from "@/lib/app-release";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET() {
+  const headers = {"Cache-Control":"no-store"};
   try {
-    const res = await fetch(
-      "https://github.com/btweris-spec/ajay-mobile-shop-app/releases/download/latest/latest.json",
-      { cache: "no-store", redirect: "follow" }
-    );
-    if (!res.ok) {
-      return NextResponse.json({
-        versionName: "", versionCode: 0, apkUrl: "https://rajmobile.shop/api/app/latest",
-        releaseNotes: "", available: false,
-      });
-    }
-    const data = await res.json() as { versionName?: string; versionCode?: number; releaseNotes?: string };
-    return NextResponse.json({
-      versionName: data.versionName || "",
-      versionCode: data.versionCode || 0,
-      apkUrl: "https://rajmobile.shop/api/app/latest",
-      releaseNotes: data.releaseNotes || `Updates in ${data.versionName || "new version"}.`,
-      available: true,
-    });
+    const {manifest} = await getAppRelease();
+    return NextResponse.json(manifest, {headers});
   } catch {
     return NextResponse.json({
-      versionName: "", versionCode: 0, apkUrl: "https://rajmobile.shop/api/app/latest",
-      releaseNotes: "", available: false,
-    });
+      versionName: "", versionCode: 0, apkUrl, releaseNotes: "", available: false,
+    }, {headers});
   }
 }

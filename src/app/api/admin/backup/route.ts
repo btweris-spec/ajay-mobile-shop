@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse(bytes, {
       headers: {
         "Cache-Control": "no-store, private",
-        "Content-Disposition": 'attachment; filename="ajay-catalog-backup.sqlite"',
+        "Content-Disposition": 'attachment; filename="combo-solution-catalog.sqlite"',
         "Content-Type": "application/vnd.sqlite3",
       },
     });

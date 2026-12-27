@@ -13,8 +13,19 @@ export function normalizeText(value: string) {
     .trim();
 }
 
+// Leave the source keys unchanged so future syncs can still match each part.
+export function partName(name: string) {
+  const key = " " + normalizeText(name) + " ";
+  return key.includes(" charging flex ") && !key.includes(" pcb ") ? name + " / PCB" : name;
+}
+
 export function searchTokens(value: string) {
   return normalizeText(value)
+    .replace(/\bp c b\b/g, "pcb")
+    .replace(/\bcharging patta\b/g, "charging flex")
+    .replace(/\b(?:subboard|charging board)\b/g, "sub board")
+    .replace(/\bscreen guard\b/g, "glass guard")
+    .replace(/\bfinger print\b/g, "fingerprint")
     .split(" ")
     .filter(Boolean)
     .map((token) => {
@@ -49,7 +60,7 @@ function scoreEntry(entry: SearchEntry, tokens: string[], intents: Set<string>) 
   if (/^\s*(?:\d+[.\s]*)?(?:(?:app|new)\s*list|coming\s*soon(?:\s*list)?)?\s*$/i.test(entry.model)) return -1;
   const model = normalizeText(entry.model.replace(/^\d+[.\s]+/, "").replace(/^\([^)]*(?:mobile|shop|telecom|spare)[^)]*\)/i, ""));
   const brand = normalizeText(entry.brand.name);
-  const category = normalizeText(entry.category.name.replace(/^\d+\.\s*/, ""));
+  const category = normalizeText(partName(entry.category.name).replace(/^\d+\.\s*/, ""));
   const categoryText = compact(category);
   const intentMatches = [...intents].every((intent) => {
     if (intent === "folder") return categoryText.includes("folder") || categoryText.includes("combo");

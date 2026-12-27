@@ -34,9 +34,12 @@ same(changes.conflicts,1);
 const edited=structuredClone(seed);
 edited.categories[0].brands.splice(0,1);
 ok(!mergeSource(edited,seed,fresh).catalog.categories[0].brands.some(b=>b.name===group(seed).name));
+// The live fingerprint catalog now contains models. Use a dedicated empty fixture.
 const empty=structuredClone(seed);
-empty.categories.at(-1).brands[0].models=["1. Fingerprint test"];
-same(mergeSource(seed,seed,empty).catalog.categories.at(-1).brands[0].models,["1. Fingerprint test"]);
+empty.categories.at(-1).brands[0].models=["Coming soon"];
+const populated=structuredClone(empty);
+populated.categories.at(-1).brands[0].models=["1. Fingerprint test"];
+same(mergeSource(empty,empty,populated).catalog.categories.at(-1).brands[0].models,["1. Fingerprint test"]);
 throws(()=>verifySource({categories:[]},seed));
 throws(()=>verifySource({...seed,categories:seed.categories.slice(0,2)},seed));
 console.log("PASS sync, duplicates, edited/deleted rows, new categories, blank groups, bad feeds and restarts");

@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from "react";
 const home = {category:"",brand:"",query:"",list:false,limit:24,expanded:"",depth:0,y:0};
 type View=typeof home;
 function snapshot(v:View) {
-  window.history.replaceState({...window.history.state,primeCatalog:v},"");
+  window.history.replaceState({...window.history.state,comboCatalog:v},"");
 }
 function scroll(y:number) {
   requestAnimationFrame(()=>window.scrollTo({top:y,behavior:"instant"}));
@@ -19,7 +19,7 @@ export function usePartsNavigation(){
     const previous=history.scrollRestoration;
     history.scrollRestoration="manual";
     function restore(){
-      const next=history.state?.primeCatalog as View | undefined;
+      const next=history.state?.comboCatalog as View | undefined;
       leaving.current=false;
       const query=edit.current;
       edit.current=null;
@@ -31,7 +31,7 @@ export function usePartsNavigation(){
       if(!location.hash) scroll(state.y);
     }
     const cachePosition=()=>snapshot({...active.current,y:window.scrollY});
-    if(history.state?.primeCatalog) restore(); else snapshot(home);
+    if(history.state?.comboCatalog) restore(); else snapshot(home);
     window.addEventListener("popstate",restore);
     window.addEventListener("pagehide",cachePosition);
     return ()=>{
@@ -46,7 +46,7 @@ export function usePartsNavigation(){
     const next={...before,...change,y:top?0:before.y,depth:before.depth+Number(push)};
     if(push) {
       snapshot(before);
-      history.pushState({primeCatalog:next},"");
+      history.pushState({comboCatalog:next},"");
     } else snapshot(next);
     active.current=next;
     display(next);
@@ -54,7 +54,7 @@ export function usePartsNavigation(){
   }
   function retreat(steps=1){
     if(leaving.current) return;
-    if(active.current.depth>=steps && steps>0 && history.state?.primeCatalog && history.length>steps) {
+    if(active.current.depth>=steps && steps>0 && history.state?.comboCatalog && history.length>steps) {
       leaving.current=true;
       history.go(-steps);
     } else show({...home,list:active.current.list},false,true);
