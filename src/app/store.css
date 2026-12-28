@@ -14,6 +14,19 @@
 .ps-header nav button,.ps-header nav a:hover{color:var(--blue)}
 .ps-download{gap:8px;border-radius:11px;background:var(--blue);color:white;font-size:14px;font-weight:750;padding:12px 18px}
 .ps-download:hover{background:#113582}
+.ps-install{margin-top:16px;padding:16px 48px 16px 18px;background:white;border:1px solid #c4d6ff;border-radius:16px;display:flex;align-items:center;gap:16px;position:relative}
+.ps-install>button{position:absolute;right:4px;top:4px;display:grid;place-items:center;width:40px;height:40px;color:var(--muted)}
+.ps-install-text{flex:1}
+.ps-install-text strong{font-weight:800;font-size:16px}
+.ps-install-text p{font-size:14px;line-height:1.5;color:var(--muted);margin:4px 0 0}
+.ps-install-actions{display:flex;flex-direction:column;align-items:center;gap:4px}
+.ps-install-actions :is(button,a){display:flex;align-items:center;justify-content:center;min-height:42px;font-weight:750;font-size:14px;color:var(--blue)}
+.ps-install-actions button{gap:5px;padding:0 14px;background:#eef4ff;border-radius:10px}
+@media(max-width:680px){
+ .ps-install{display:block;padding:14px}
+ .ps-install-text strong{display:block;padding-right:30px}
+ .ps-install-actions{align-items:stretch;margin-top:10px}
+}
 .ps-banner{position:relative;isolation:isolate;overflow:hidden;margin-top:26px;padding:40px 4.2%;border-radius:23px;background:linear-gradient(110deg,#0b204b,#123680 52%,#1a58b7);color:white}
 .ps-banner:before{content:"";position:absolute;inset:0 0 0 40%;z-index:-2;background:radial-gradient(#aecbff54 1px,transparent 1.3px) center/16px 16px;mask-image:linear-gradient(90deg,transparent 2%,black 75%)}
 .ps-banner:after{content:"";position:absolute;right:-8%;top:-64%;width:57%;aspect-ratio:1;z-index:-2;border:1px solid #b4d6ff2b;border-radius:50%;box-shadow:0 0 0 50px #96d1ff0d,0 0 0 125px #9bbdff0a}

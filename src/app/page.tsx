@@ -72,11 +72,26 @@ export default function Home(){
   const refresh=useRef<()=>void>(()=>{});
   const input=useRef<HTMLInputElement>(null);
   const downloadLink=useRef<HTMLAnchorElement>(null);
+  const lastRequest=useRef(0);
+  const [apkHelp,setApkHelp]=useState<"first"|"repeat"|null>(null);
+  const [apkHref,setApkHref]=useState("/api/app/latest");
   useEffect(()=>{
     if(downloadLink.current && fromInstagram(location.href,document.referrer,navigator.userAgent)){
-      downloadLink.current.href="/api/app/latest?utm_source=instagram";
+      setApkHref("/api/app/latest?utm_source=instagram");
     }
   },[]);
+  function requestApk(event:React.MouseEvent<HTMLAnchorElement>){
+    const now=Date.now();
+    // Browsers do not report the Android install outcome. Guard repeated taps,
+    // keeping an explicit re-download available if the original request failed.
+    if(lastRequest.current && now-lastRequest.current<5*60*1000){
+      event.preventDefault();
+      setApkHelp("repeat");
+      return;
+    }
+    lastRequest.current=now;
+    setApkHelp("first");
+  }
   useEffect(()=>{
     const controller=new AbortController();
     let rev=-1, busy=false;
@@ -140,9 +155,21 @@ export default function Home(){
         <button onClick={()=>go()}>Catalog</button><a href="#support">Support</a><a href="/admin">Admin</a>
       </nav>
       <a className="ps-admin-mobile" href="/admin" aria-label="Admin panel"><Shield/></a>
-      <a className="ps-download" ref={downloadLink} href="/api/app/latest" download="Combo Solution.apk" aria-label="Download Combo Solution APK"><Download/> <span>Download APK</span></a>
+      <a className="ps-download" ref={downloadLink} href={apkHref} onClick={requestApk} download="Combo Solution.apk" aria-label="Download Combo Solution APK"><Download/> <span>Download APK</span></a>
     </div></header>
     <div className="ps-wrap">
+      {apkHelp&&<aside className="ps-install" aria-label="APK installation help">
+        <div className="ps-install-text" role="status">
+          <strong>{apkHelp==="repeat"?"Check Downloads before trying again":"Installing Combo Solution?"}</strong>
+          <p>If Android shows “Installing…”, keep the current app and avoid starting another install. Check notifications for a prompt. You can search all parts here while you wait.</p>
+          <p>New models sync automatically in the app.</p>
+        </div>
+        <div className="ps-install-actions">
+          <button type="button" onClick={()=>{setApkHelp(null);input.current?.focus();}}>Use catalog now <ChevronRight/></button>
+          {apkHelp==="repeat"&&<a href={apkHref} download="Combo Solution.apk" onClick={()=>{lastRequest.current=Date.now();setApkHelp("first");}}>Download again</a>}
+        </div>
+        <button type="button" aria-label="Close installation help" onClick={()=>{setApkHelp(null);downloadLink.current?.focus();}}><X/></button>
+      </aside>}
       <section className={"ps-banner"+(first?"":" ps-compact")}>
         {first&&<Image className="ps-hero-art" src="/parts.svg" alt="" width={440} height={310} unoptimized priority/>}
         <div className="ps-banner-content">
