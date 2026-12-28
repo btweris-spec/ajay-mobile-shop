@@ -51,9 +51,16 @@ export class Shop extends DurableObject {
     this.load();
   }
   load(){
-    this.live=this.env.SERVE==="live";
+    this.live=this.env.SERVE==="live"||this.env.SERVE==="handover";
     this.sessionKey=read(this.sql,"session");
     this.catalog=new Catalog(this);
+  }
+  // The same singleton handles readiness and the one-shot commit. Never forward to a
+  // stale origin on storage errors or once a verified owner and snapshot are present.
+  ready(){
+    const committed=!!read(this.sql,"commit");
+    if(committed!==!!this.sessionKey) throw Error("Incomplete store");
+    return committed;
   }
   async arm(){
     if(!this.live||!this.sessionKey||this.env.SYNC==="off") return;
@@ -121,8 +128,11 @@ const worker={
     if(!url.pathname.startsWith("/api/")) return fail(404);
     if(env.SERVE==="live"&&!liveFor(env,url)) return fail(404);
     if(env.SERVE==="preview"&&!local(url)&&url.origin!==env.TRANSFER_ORIGIN) return fail(404);
-    if(!["live","preview"].includes(env.SERVE)||!/^shop-[a-z0-9-]{1,40}$/.test(env.STORE_ID||"")) return fail(503);
-    if(url.pathname==="/api/_transfer"&&env.SERVE!=="preview") return fail(404);
+    const switching=env.SERVE==="handover";
+    const importing=url.pathname==="/api/_transfer";
+    if(switching && (importing ? url.origin!==env.TRANSFER_ORIGIN : url.origin!=="https://rajmobile.shop")) return fail(404);
+    if(!["live","preview","handover"].includes(env.SERVE)||!/^shop-[a-z0-9-]{1,40}$/.test(env.STORE_ID||"")) return fail(503);
+    if(importing&&!switching&&env.SERVE!=="preview") return fail(404);
     const headers=new Headers(request.headers);
     headers.set("x-forwarded-for",request.headers.get("cf-connecting-ip")||"unknown");
     headers.set("x-forwarded-host",url.host);
@@ -130,6 +140,17 @@ const worker={
     if(!url.pathname.startsWith("/api/admin/")) headers.delete("cookie");
     if(url.pathname!=="/api/_transfer") headers.delete("authorization");
     const stub=env.SHOP.get(env.SHOP.idFromName(env.STORE_ID));
+    if(switching&&!importing){
+      let ready;
+      try{ready=await stub.ready();}catch{return fail(503);}
+      if(!ready){
+        if(url.pathname==="/api/catalog/events") return fail(503);
+        const existing=await fetch(request,{redirect:"manual"});
+        const out=new Response(existing.body,existing);
+        out.headers.set("X-Combo-Stage","origin");
+        return out;
+      }
+    }
     // Coalesce only public reads at the edge. Never cache APK transfers or any admin traffic.
     const rev=url.searchParams.get("revision")||"";
     const cacheable=request.method==="GET"&&env.SERVE==="live"&&!url.searchParams.has("fresh")&&
@@ -141,6 +162,11 @@ const worker={
       if(hit) return new Response(hit.body,{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
     }
     const response=await stub.fetch(new Request(request,{headers}));
+    if(switching&&!importing&&url.pathname==="/api/catalog/revision"){
+      const out=new Response(response.body,response);
+      out.headers.set("X-Combo-Stage","verified");
+      return out;
+    }
     if(key&&response.ok&&(!rev||response.headers.get("X-Catalog-Revision")===rev)){
       const cached=new Response(response.clone().body,{headers:{"Content-Type":"application/json","Cache-Control":"public,max-age=5"}});
       ctx.waitUntil(caches.default.put(key,cached).catch(()=>{}));

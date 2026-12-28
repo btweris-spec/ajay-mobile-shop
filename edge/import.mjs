@@ -28,7 +28,7 @@ export async function importOnce(request,current){
   const pin=env.TRANSFER_SHA256||"";
   const token=request.headers.get("Authorization")||"";
   const expires=Date.parse(env.TRANSFER_UNTIL);
-  if(env.SERVE!=="preview"||request.method!=="POST"||request.headers.has("Origin")||
+  if(!["preview","handover"].includes(env.SERVE)||request.method!=="POST"||request.headers.has("Origin")||
      url.origin!==env.TRANSFER_ORIGIN||!(local(url)||(url.protocol==="https:"&&url.hostname.endsWith(".workers.dev")))||
      !Number.isFinite(expires)||expires<Date.now()||expires>Date.now()+3600000||
      !/^[0-9a-f]{64}$/.test(pin)||!/^Bearer [0-9a-f]{64}$/.test(token)||
