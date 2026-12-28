@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowLeft, ArrowUpRight, ChartColumn, Check, CheckCircle2, ChevronRight, CircleAlert, Clock3,
-  DatabaseBackup, Download, Eye, EyeOff, FolderOpen, Layers3, ListChecks, LogOut,
+  DatabaseBackup, Download, UserRound, FolderOpen, Layers3, ListChecks, LogOut,
   Pencil, Plus, RefreshCw, Search, ShieldCheck, Smartphone, Trash2, Upload, X
 } from "lucide-react";
 import {partName} from "@/lib/catalog-search";
@@ -15,6 +15,7 @@ import type {CatalogSnapshot} from "@/lib/catalog-db";
 import type {SyncStatus} from "@/lib/catalog-feed";
 import "./panel.css";
 import AppDownloads from "./app-downloads";
+import AdminAccount, {PasswordField} from "./account";
 
 function watchTab(changed:()=>void){
   window.addEventListener("hashchange", changed);
@@ -39,14 +40,13 @@ async function request(path:string,init?:RequestInit) {
 }
 
 export default function AdminDashboard(){
-  const downloads=useSyncExternalStore(watchTab,()=>location.hash==="#downloads",()=>false);
+  const tab=useSyncExternalStore(watchTab,()=>location.hash,()=>"");
+  const downloads=tab==="#downloads", account=tab==="#account";
   const [snap,setSnap]=useState<Snapshot|null>(null);
   const [checking,setChecking]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [info,setInfo]=useState("");
-  const [password,setPassword]=useState("");
-  const [reveal,setReveal]=useState(false);
   const [ci,setCi]=useState(0);
   const [bi,setBi]=useState(0);
   const [query,setQuery]=useState("");
@@ -122,11 +122,13 @@ export default function AdminDashboard(){
     return ()=>{window.removeEventListener("popstate",back);window.removeEventListener("beforeunload",before);};
   },[editor,editing,busy]);
 
-  async function login(e:FormEvent){
+  async function login(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setBusy(true);setError("");
     try{
-      await request("login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
-      setPassword("");setReveal(false);setSnap(await request("catalog"));
+      const form=new FormData(e.currentTarget);
+      const email=form.get("email"), password=form.get("password");
+      await request("login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+      setSnap(await request("catalog"));
     }catch(e){setError(err(e));}finally{setBusy(false);}
   }
   async function logout(){
@@ -234,11 +236,14 @@ export default function AdminDashboard(){
       <div className="pa-art">{mark}<span>Combo Solution</span><ShieldCheck/></div>
       <div className="pa-pad">
         <h1>Admin sign in</h1>
-        <p>Manage the parts catalog and review app downloads.</p>
-        <form onSubmit={login}>
-          <label htmlFor="admin-password">Admin password</label>
-          <div className="pa-password"><input id="admin-password" name="password" type={reveal?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/>
-            <button type="button" aria-label={reveal?"Hide password":"Show password"} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff/>:<Eye/>}</button></div>
+        <p>Use your Gmail ID and a separate Combo Solution admin password.</p>
+        <form onSubmit={login} method="post">
+          <div className="pa-field">
+            <label htmlFor="admin-email">Gmail ID</label>
+            <input id="admin-email" name="email" type="email" inputMode="email" maxLength={254}
+              autoComplete="username" autoCapitalize="none" spellCheck={false} required placeholder="you@gmail.com"/>
+          </div>
+          <PasswordField name="password" id="admin-password" label="Admin password" autoComplete="current-password"/>
           {error&&<p role="alert">{error}</p>}
           <button className="pa-primary" disabled={busy}>{busy?"Signing in…":"Sign in"}<ChevronRight/></button>
         </form>
@@ -266,10 +271,11 @@ export default function AdminDashboard(){
     </div></header>
     <div className="pa-wrap">
       <nav className="pa-tabs" aria-label="Admin sections">
-        <a href="#catalog" aria-current={!downloads?"page":undefined}><Layers3/>Catalog</a>
+        <a href="#catalog" aria-current={!downloads&&!account?"page":undefined}><Layers3/>Catalog</a>
         <a href="#downloads" aria-current={downloads?"page":undefined}><ChartColumn/>App downloads</a>
+        <a href="#account" aria-current={account?"page":undefined}><UserRound/>Account</a>
       </nav>
-      {downloads ? <AppDownloads/> : <>
+      {account ? <AdminAccount/> : downloads ? <AppDownloads/> : <>
       <section className="pa-hero">
         <div><div className="pa-eyebrow"><i className={sync?.successAt&&!sync.error?"ok":""}/>{sync?.automatic?"Auto sync · "+sync.intervalSeconds+"s":"Manual sync"}</div>
         <h1>Catalog manager</h1><p>Source feed · {sync?.successAt?"Checked "+when(sync.successAt):"Waiting for first check"}</p></div>

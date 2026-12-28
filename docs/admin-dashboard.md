@@ -1,16 +1,27 @@
-# AJAY MOBILE SHOP admin dashboard
+# Combo Solution admin dashboard
 
 The dashboard is served at `/admin`. It uses a SQLite database file and exposes write and backup routes only to a signed-in administrator. The public catalog endpoint returns catalog content only; it never returns authentication settings or database file bytes.
+
+## Owner sign-in and password changes
+
+Open [Admin](https://rajmobile.shop/admin) and use the Gmail address configured for the owner plus the separate Combo Solution admin password. The address is the username. Google does not handle this sign-in. Never enter the password for your Google account.
+
+Choose [Account](https://rajmobile.shop/admin#account) and enter the current admin password. Enter the new password twice and select **Change password**. Use 14 to 256 characters. This device stays signed in and other sessions expire. The Gmail address is read-only. There is no public registration.
+
+The signed-out login page does not expose the owner's address. Changing the password stores a salted verifier on the volume in a separate file ending in `.owner.sqlite`. Restoring a catalog backup cannot change the login. Keep that file alongside the catalog and download counters when moving the volume.
+
+If the owner forgets the admin password, generate a new verifier with the local script below and replace `ADMIN_PASSWORD_HASH` on the shop service in Railway. A new deployment with a newly generated verifier resets the admin password and retires old sessions. Keep `ADMIN_EMAIL` and the session secret in the service configuration.
 
 ## First-time setup
 
 1. Mount a Railway Volume to the existing AJAY MOBILE SHOP service at `/data`.
-2. Set these service variables in Railway:
+2. Configure the following service variables in Railway.
 
    - `CATALOG_DB_PATH=/data/ajay-catalog.sqlite`
    - `ADMIN_ORIGIN=https://rajmobile.shop`
    - `RAILWAY_RUN_UID=0` (allows the startup shim to prepare a root-mounted Railway Volume, then it drops the web server to the unprivileged `node` user)
    - `ADMIN_SESSION_SECRET=<at least 32 random characters>`
+   - `ADMIN_EMAIL` set to the single owner Gmail address
    - `ADMIN_PASSWORD_HASH=<generated scrypt hash>`
 
 3. Generate the password hash locally with `node scripts/create-admin-password-hash.mjs`. The password is entered without echo. Store the resulting hash directly in Railway Variables; do not commit it or put it in client code.
@@ -31,7 +42,7 @@ The admin dashboard also accepts a SQLite backup through **Restore backup**. Res
 
 - All catalog edits are saved to SQLite and become public immediately after the database write succeeds; no GitHub push or Railway redeploy is needed for catalog data changes.
 - The storefront checks the catalog revision and refreshes published data in open tabs about every 15 seconds.
-- The initial admin password is never stored in the database. Login uses a scrypt password verifier, a 12-hour signed HttpOnly/SameSite=Strict cookie, same-origin checks on writes, and a small in-memory login rate limit.
+- Login checks the owner’s email and a scrypt password verifier. A signed HttpOnly/SameSite=Strict session lasts 12 hours. Admin writes require a matching origin. Login and password changes share a rate limit.
 - Keep the Railway environment variables private. If the session signing secret is rotated, sign out and sign in again on all admin sessions.
 
 ## App downloads

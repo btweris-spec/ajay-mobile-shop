@@ -1,6 +1,7 @@
 import "server-only";
 
-import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
+import {owner,type Owner} from "./admin-account";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 const SESSION_COOKIE = "ajay_admin_session";
@@ -12,7 +13,7 @@ function sessionSecret() {
 }
 
 export function adminAuthConfigured() {
-  return Boolean(process.env.ADMIN_PASSWORD_HASH && sessionSecret());
+  return Boolean(sessionSecret());
 }
 
 export function isTrustedOrigin(request: NextRequest) {
@@ -31,15 +32,18 @@ export function isTrustedOrigin(request: NextRequest) {
   }
 }
 
-function signature(payload: string) {
+function signature(payload: string, account:Owner) {
   const secret = sessionSecret();
   if (!secret) throw new Error("Admin session signing is not configured.");
-  return createHmac("sha256", secret).update(payload).digest("base64url");
+  if (!account.email) throw Error("Setup required.");
+  // Bind sessions to this login. A password change retires prior cookies.
+  return createHmac("sha256",secret)
+    .update(JSON.stringify([account.email,account.revision,account.verifier,payload])).digest("base64url");
 }
 
-export function createAdminCookie() {
+export function createAdminCookie(account:Owner) {
   const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS })).toString("base64url");
-  const token = `${payload}.${signature(payload)}`;
+  const token = `${payload}.${signature(payload,account)}`;
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   return `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_SECONDS}${secure}`;
 }
@@ -57,7 +61,7 @@ export function hasAdminSession(request: NextRequest) {
   let expectedSignature: string;
   let parsed: { exp?: number };
   try {
-    expectedSignature = signature(payload);
+    expectedSignature = signature(payload,owner());
     parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { exp?: number };
   } catch {
     return false;
@@ -66,25 +70,6 @@ export function hasAdminSession(request: NextRequest) {
   const expected = Buffer.from(expectedSignature);
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return false;
   return typeof parsed.exp === "number" && parsed.exp > Math.floor(Date.now() / 1000);
-}
-
-export function verifyAdminPassword(password: string) {
-  const stored = process.env.ADMIN_PASSWORD_HASH ?? "";
-  const [algorithm, saltHex, digestHex, extra] = stored.split("$");
-  if (algorithm !== "scrypt" || !/^[a-f\d]{32}$/i.test(saltHex ?? "") || !/^[a-f\d]{128}$/i.test(digestHex ?? "") || extra) return false;
-
-  try {
-    const expected = Buffer.from(digestHex, "hex");
-    const supplied = scryptSync(password, Buffer.from(saltHex, "hex"), expected.length, {
-      N: 32768,
-      r: 8,
-      p: 1,
-      maxmem: 64 * 1024 * 1024,
-    }) as Buffer;
-    return timingSafeEqual(expected, supplied);
-  } catch {
-    return false;
-  }
 }
 
 export { SESSION_TTL_SECONDS };

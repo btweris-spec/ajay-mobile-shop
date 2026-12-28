@@ -130,6 +130,7 @@ async function main() {
   const databasePath = path.join(tempDirectory, "catalog.sqlite");
   const port = await reservePort();
   const origin = `http://127.0.0.1:${port}`;
+  const email = 'demo.owner@gmail.com';
   const password = `Test-${randomBytes(18).toString("base64url")}`;
   const env = {
     ...process.env,
@@ -137,6 +138,7 @@ async function main() {
     PORT: String(port),
     CATALOG_DB_PATH: databasePath,
     ADMIN_ORIGIN: origin,
+    ADMIN_EMAIL: email,
     ADMIN_PASSWORD_HASH: passwordVerifier(password),
     ADMIN_SESSION_SECRET: randomBytes(48).toString("base64url"),
   };
@@ -155,16 +157,30 @@ async function main() {
     const privateBackup = await fetch(`${origin}/api/admin/backup`);
     assert.equal(privateBackup.status, 401, "Database backups must reject anonymous access.");
 
-    const wrongOrigin = await fetch(`${origin}/api/admin/login`, { method: "POST", headers: { Origin: "https://attacker.invalid", "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+    const wrongOrigin = await fetch(`${origin}/api/admin/login`, { method: "POST", headers: { Origin: "https://attacker.invalid", "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
     assert.equal(wrongOrigin.status, 403, "Login should reject cross-origin requests.");
 
-    const wrongPassword = await fetch(`${origin}/api/admin/login`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ password: "incorrect" }) });
+    const wrongPassword = await fetch(`${origin}/api/admin/login`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "incorrect" }) });
     assert.equal(wrongPassword.status, 401, "Login should reject incorrect credentials.");
-    const login = await fetch(`${origin}/api/admin/login`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+    const loginUrl = origin + "/api/admin/login";
+    const auth = (body, method = "POST", extra = {}) => fetch(loginUrl, {
+      method, headers: { Origin:origin, "Content-Type":"application/json", ...extra }, body:JSON.stringify(body)
+    });
+    const publicInfo = await fetch(loginUrl);
+    assert.equal(publicInfo.status, 200);
+    assert.deepEqual(await publicInfo.json(), {configured:true});
+    assert.equal((await auth({password})).status,401);
+    assert.equal((await auth({email:"different@gmail.com",password})).status,401);
+    assert.equal((await auth({email:"test@example.org",password})).status,401);
+    assert.equal((await auth({password,newPassword:password+"x",confirmPassword:password+"x"},"PUT")).status,401);
+    const login = await fetch(`${origin}/api/admin/login`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
     assert.equal(login.status, 200, "Valid admin password should sign in.");
     const cookie = login.headers.get("set-cookie")?.split(";")[0];
     assert(cookie?.startsWith("ajay_admin_session="), "Login should set the admin session cookie.");
     const authHeaders = { Cookie: cookie };
+    const account = await fetch(loginUrl, {headers:authHeaders});
+    assert.deepEqual(await account.json(), {configured:true,email});
+    process.stdout.write("PASS Gmail plus admin password, no public account data or key-only login\n");
 
     let response = await fetch(`${origin}/api/admin/catalog`, { headers: authHeaders, cache: "no-store" });
     assert.equal(response.status, 200);
@@ -274,6 +290,27 @@ async function main() {
     assert.equal(restoredModels.length, 2281, "Original model row count should remain intact after CRUD tests.");
     assert.equal(restoredModels.filter((model) => model === "").length, 0, "Blank rows must stay absent after CRUD tests.");
     assert.equal(restoredModels.filter((model) => model === "New List").length, 0, "New List placeholders must stay absent after CRUD tests.");
+    const newPassword = "Test-" + randomBytes(20).toString("base64url");
+    const change = {password,newPassword,confirmPassword:newPassword};
+    assert.equal((await auth(change,"PUT",{...authHeaders,Origin:"https://example.invalid"})).status,403);
+    assert.equal((await auth({...change,password:"invalid"},"PUT",authHeaders)).status,401);
+    assert.equal((await auth({...change,confirmPassword:"invalid"},"PUT",authHeaders)).status,400);
+    assert.equal((await auth({...change,newPassword:"short",confirmPassword:"short"},"PUT",authHeaders)).status,400);
+    const changed = await auth(change,"PUT",authHeaders);
+    assert.equal(changed.status,200);
+    const updatedCookie = changed.headers.get("set-cookie").split(";")[0];
+    assert.notEqual(cookie,updatedCookie);
+    for(const section of ["downloads","catalog","backup"]) {
+      assert.equal((await fetch(origin+"/api/admin/"+section,{headers:authHeaders})).status,401);
+    }
+    assert.equal((await fetch(origin+"/api/admin/catalog",{headers:{Cookie:updatedCookie}})).status,200);
+    await stopServer(server);
+    server = await startServer(env,origin);
+    assert.equal((await auth({email,password})).status,401);
+    const nextLogin=await auth({email:" "+email.toUpperCase()+" ",password:newPassword});
+    assert.equal(nextLogin.status,200);
+    authHeaders.Cookie=nextLogin.headers.get("set-cookie").split(";")[0];
+    process.stdout.write("PASS password rotation, current session, old session invalidation, restart persistence\n");
     const logout = await fetch(`${origin}/api/admin/logout`, { method: "POST", headers: { ...authHeaders, Origin: origin } });
     assert.equal(logout.status, 200);
     assert.match(logout.headers.get("set-cookie") || "", /Max-Age=0/);

@@ -105,3 +105,32 @@
  .pa-sub{padding:12px 0}.pa .pa-search input{font-size:14px}.pa-modal{padding:16px}.pa-pad{padding:24px}
 }
 @media(max-width:375px){.pa-wrap{width:calc(100% - 20px)}.pa-buttons{gap:3px}.pa-buttons :is(button,a){width:32px}.pa-logo{gap:5px;font-size:13px}.pa-logo img{width:26px;height:26px}.pa-stats>div{padding:9px;gap:2px 6px}.pa-panel{padding:10px}.pa-actions button{min-width:32px}.pa-pad{padding:18px}}
+
+.pa-field{margin-bottom:18px}
+.pa-field>label{display:block;margin-bottom:7px}
+.pa-field .pa-password{position:relative;display:block;margin:0}
+.pa-field .pa-password input{padding-right:50px}
+.pa-field .pa-password button{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:42px;min-height:40px}
+.pa-field input{font-size:16px}
+.pa-account{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:start;max-width:900px;gap:20px;margin:32px auto}
+.pa-identity{background:linear-gradient(125deg,#0b2150,#154baa);border-radius:18px;padding:26px;color:white}
+.pa-identity .pa-eyebrow{margin-bottom:16px}
+.pa-identity p{color:#e1edff;margin:24px 0 2px;font-size:12px}
+.pa-identity strong{font-size:16px;overflow-wrap:anywhere}
+.pa-change p:not(.pa-note){font-size:13px;color:var(--muted);margin:10px 0 18px}
+.pa-change p.pa-hint{margin:-12px 0 16px}
+.pa-change .pa-primary{width:100%;min-height:47px}
+.pa-change form p:last-child{margin:10px 0 0;text-align:center;font-size:12px}
+.pa-change .pa-note{margin:14px 0 0}
+@media(max-width:680px){
+ .pa-account{grid-template-columns:minmax(0,1fr);gap:14px;margin:15px 0}
+ .pa-identity{padding:18px}
+ .pa-identity p{margin-top:12px}
+ .pa-identity .pa-eyebrow{margin-bottom:8px}
+ .pa .pa-tabs{justify-content:space-between;gap:4px;flex-wrap:wrap}
+ .pa .pa-tabs a{font-size:12px;gap:5px;padding-inline:1px}
+ .pa .pa-tabs svg{width:16px;height:16px}
+ .pa-pad{padding:24px 20px}
+ .pa-center{padding:14px}
+}
+@media(max-width:355px){.pa .pa-tabs a{font-size:11px;gap:3px}.pa .pa-tabs svg{width:14px;height:14px}}
