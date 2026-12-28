@@ -1,3 +1,4 @@
+import { apkStream } from "@/lib/apk-stream";
 import { getAppRelease, getReleaseUrl } from "@/lib/app-release";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ async function download(request: Request) {
     const name = release.manifest.fileName;
     out.set("Content-Type","application/vnd.android.package-archive");
     out.set("Content-Disposition",'attachment; filename="' + name + '"; filename*=UTF-8\'\'' + encodeURIComponent(name));
-    return new Response(request.method==="HEAD" ? null : file.body, {status:file.status,headers:out});
+    return new Response(apkStream(request,file), {status:file.status,headers:out});
   } catch {
     return Response.json({error:"Combo Solution update temporarily unavailable. Please retry."},
       {status:503,headers:{"Cache-Control":"no-store","Retry-After":"30"}});

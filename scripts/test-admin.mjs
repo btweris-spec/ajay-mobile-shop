@@ -149,6 +149,9 @@ async function main() {
 
     const unauthorized = await fetch(`${origin}/api/admin/catalog`);
     assert.equal(unauthorized.status, 401, "Admin catalog must reject anonymous access.");
+    const appStats = await fetch(origin + "/api/admin/downloads");
+    assert.equal(appStats.status, 401, "Stats require login.");
+    assert.match(appStats.headers.get("cache-control"), /no-store/);
     const privateBackup = await fetch(`${origin}/api/admin/backup`);
     assert.equal(privateBackup.status, 401, "Database backups must reject anonymous access.");
 

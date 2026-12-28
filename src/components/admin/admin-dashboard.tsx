@@ -1,10 +1,10 @@
 "use client";
 
-import {useEffect,useMemo,useRef,useState,type FormEvent,type ChangeEvent} from "react";
+import {useEffect,useMemo,useRef,useState,useSyncExternalStore,type FormEvent,type ChangeEvent} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft, ArrowUpRight, Check, CheckCircle2, ChevronRight, CircleAlert, Clock3,
+  ArrowLeft, ArrowUpRight, ChartColumn, Check, CheckCircle2, ChevronRight, CircleAlert, Clock3,
   DatabaseBackup, Download, Eye, EyeOff, FolderOpen, Layers3, ListChecks, LogOut,
   Pencil, Plus, RefreshCw, Search, ShieldCheck, Smartphone, Trash2, Upload, X
 } from "lucide-react";
@@ -14,6 +14,12 @@ import {isPending,SOON,withoutShopLabels} from "@/lib/catalog-clean";
 import type {CatalogSnapshot} from "@/lib/catalog-db";
 import type {SyncStatus} from "@/lib/catalog-feed";
 import "./panel.css";
+import AppDownloads from "./app-downloads";
+
+function watchTab(changed:()=>void){
+  window.addEventListener("hashchange", changed);
+  return ()=>window.removeEventListener("hashchange", changed);
+}
 
 type Snapshot=CatalogSnapshot & {sync?:SyncStatus};
 type Op="addCategory"|"addBrand"|"renameCategory"|"renameBrand"|"deleteCategory"|"deleteBrand"|"add"|"edit"|"delete"|"restore";
@@ -33,6 +39,7 @@ async function request(path:string,init?:RequestInit) {
 }
 
 export default function AdminDashboard(){
+  const downloads=useSyncExternalStore(watchTab,()=>location.hash==="#downloads",()=>false);
   const [snap,setSnap]=useState<Snapshot|null>(null);
   const [checking,setChecking]=useState(true);
   const [busy,setBusy]=useState(false);
@@ -227,7 +234,7 @@ export default function AdminDashboard(){
       <div className="pa-art">{mark}<span>Combo Solution</span><ShieldCheck/></div>
       <div className="pa-pad">
         <h1>Admin sign in</h1>
-        <p>Manage the parts catalog for Ajay Mobile Shop and Combo Solution.</p>
+        <p>Manage the parts catalog and review app downloads.</p>
         <form onSubmit={login}>
           <label htmlFor="admin-password">Admin password</label>
           <div className="pa-password"><input id="admin-password" name="password" type={reveal?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/>
@@ -248,7 +255,7 @@ export default function AdminDashboard(){
   const stats=[["Categories",FolderOpen],["Brand groups",Layers3],["Live entries",ListChecks],["Pending groups",Clock3]] as const;
   return <main className="pa">
     <header className="pa-head"><div className="pa-wrap">
-      <Link href="/" className="pa-logo">{mark}<span>Combo Solution<small>Catalog admin</small></span></Link>
+      <Link href="/" className="pa-logo">{mark}<span>Combo Solution<small>Admin panel</small></span></Link>
       <div className="pa-buttons">
         <Link href="/" title="View catalog" aria-label="View catalog"><ArrowUpRight/><span>View catalog</span></Link>
         <a href="/api/admin/backup" aria-label="Download backup" title="Download backup"><Download/><span>Backup</span></a>
@@ -258,6 +265,11 @@ export default function AdminDashboard(){
       </div>
     </div></header>
     <div className="pa-wrap">
+      <nav className="pa-tabs" aria-label="Admin sections">
+        <a href="#catalog" aria-current={!downloads?"page":undefined}><Layers3/>Catalog</a>
+        <a href="#downloads" aria-current={downloads?"page":undefined}><ChartColumn/>App downloads</a>
+      </nav>
+      {downloads ? <AppDownloads/> : <>
       <section className="pa-hero">
         <div><div className="pa-eyebrow"><i className={sync?.successAt&&!sync.error?"ok":""}/>{sync?.automatic?"Auto sync · "+sync.intervalSeconds+"s":"Manual sync"}</div>
         <h1>Catalog manager</h1><p>Source feed · {sync?.successAt?"Checked "+when(sync.successAt):"Waiting for first check"}</p></div>
@@ -311,6 +323,7 @@ export default function AdminDashboard(){
         </section>
       </div>
       <footer className="pa-foot"><DatabaseBackup/>Revision {snap.revision} · Published {when(snap.updatedAt)} IST</footer>
+      </>}
     </div>
     {editor&&<dialog ref={dialog} className="pa-modal" onCancel={e=>{e.preventDefault();if(!busy)dismiss();}}>
       <form onSubmit={save}>

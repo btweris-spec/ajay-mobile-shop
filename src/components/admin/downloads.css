@@ -1,0 +1,94 @@
+.pa-tabs,.dl-row,.dl-detail,.dl-segment,.dl-metrics,.dl-total,.dl-summary summary{display:flex;align-items:center}
+.pa-tabs{border-bottom:1px solid var(--line);gap:24px;margin-top:7px}
+.pa-tabs a{min-height:48px;color:var(--muted);border-bottom:3px solid transparent;padding-inline:4px}
+.pa-tabs a[aria-current]{color:var(--blue);border-color:currentColor}
+.dl{font-variant-numeric:tabular-nums;padding-bottom:24px}
+.dl .dl-row{justify-content:space-between;gap:8px}
+.dl-head{margin:26px 0 20px}
+.dl p{margin:6px 0 0;color:var(--muted);font-size:13px}
+.dl-head button,.dl .dl-copy{border:1px solid var(--line);background:white;font-size:13px;padding:0 14px}
+.dl-cards,.dl-grid{display:grid;gap:16px}
+.dl-cards{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
+.dl-grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.dl-box{min-width:0;background:white;border:1px solid var(--line);border-radius:19px;padding:22px 24px;box-shadow:0 3px 9px #132f5804}
+.dl-cards .dl-box{font-weight:790;--tone:#155cc7;--tint:#edf3ff;padding:16px 19px}
+.dl-cards svg{color:var(--tone);background:var(--tint);width:36px;height:36px;padding:8px;border-radius:11px}
+.dl-cards .dl-box:nth-child(2){--tone:#485d7e;--tint:#eef3fb}
+.dl-cards .dl-box:nth-child(3){--tone:#ac2a6b;--tint:#ffedf5}
+.dl-cards .dl-box:nth-child(4){--tone:#07735b;--tint:#dcf8ee}
+.dl-cards .dl-box:first-child{background:linear-gradient(115deg,#112960,#134ba9);color:white;border:0;--tone:#fff;--tint:#ffffff20}
+.dl-cards .dl-box:first-child p{color:#dfebff}
+.dl-cards strong,.dl-summary strong,.dl-total strong{display:block;font-weight:810;font-size:34px;line-height:1.2;letter-spacing:-.045em;margin-top:3px}
+.dl-cards p{font-size:12px;font-weight:600;margin-top:5px}
+.dl-segment{background:#f1f5fb;border-radius:12px;padding:4px}
+.dl .dl-segment button{min-height:32px;border-radius:9px;color:var(--muted);font-size:13px}
+.dl .dl-segment button[aria-pressed=true]{color:var(--blue);background:white;box-shadow:0 1px 5px #213a6a22}
+.dl-metrics{gap:6px;flex-wrap:wrap;margin:18px 0 14px}
+.dl [data-metric=downloads]{--bar:#2764d7;--tint:#eef4ff}
+.dl [data-metric=instagram]{--bar:#b22b75;--tint:#ffedf6}
+.dl [data-metric=opens]{--bar:#058162;--tint:#e3f9f1}
+.dl .dl-metrics button{color:var(--muted);min-height:36px;padding:0 10px;font-size:13px;white-space:nowrap}
+.dl .dl-metrics button[aria-pressed=true]{color:var(--bar);background:var(--tint)}
+.dl-metrics i{width:9px;height:9px;border-radius:50%;background:var(--bar)}
+.dl-chart{display:flex;position:relative;height:210px;isolation:isolate}
+.dl-chart:before{content:"";position:absolute;inset:12px 0 33px;z-index:-1;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to bottom,#e9eef6 0 1px,transparent 1px 25%)}
+.dl .dl-chart button{border-radius:8px;flex:1 1 0;flex-direction:column;padding:0 0 4px;min-width:0;gap:0;color:var(--muted);font-size:12px;justify-content:flex-end}
+.dl .dl-chart button:hover,.dl .dl-chart button[aria-pressed=true]{color:var(--bar);background:var(--tint)}
+.dl-column{display:flex;align-items:flex-end;justify-content:center;height:calc(100% - 60px);width:100%;margin-bottom:11px}
+.dl-bar{width:min(35px,60%);background:var(--bar);border-radius:7px 7px 2px 2px;position:relative;opacity:.77}
+.dl-chart [aria-pressed=true] .dl-bar{opacity:1}
+.dl-bar b{color:var(--ink);font-size:12px;position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);white-space:nowrap}
+.dl-missing{font-weight:600;color:#8598b6}
+.dl-detail{background:#f5f8fc;border-radius:11px;padding:13px 15px;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:12px 0 8px;font-size:13px}
+.dl-detail span,.dl-summary .dl-row span{color:var(--muted);font-size:12px}
+.dl-total{gap:10px;color:var(--muted);font-size:13px;margin:10px 0 14px}
+.dl-total strong{color:var(--ink);margin:0}
+.dl-versions{display:grid;gap:12px;max-height:250px;overflow:auto;margin-bottom:16px;font-size:13px;font-weight:750}
+.dl-versions small{font-size:10px;color:#096346;border-radius:6px;padding:2px 6px;background:#ddf8ec;margin-left:4px}
+.dl-track,.dl-track>div{height:6px;border-radius:4px;background:#eef2fa;margin-top:5px}
+.dl-track>div{background:#4a79d4}
+.dl-releases p,.dl-growth p{font-size:12px}
+.dl-summary .dl-row{margin-top:8px}
+.dl-summary summary{cursor:pointer;gap:4px;font-size:13px;color:var(--blue);font-weight:750;margin-top:12px}
+.dl-summary summary::-webkit-details-marker{display:none}
+.dl-summary details[open] svg{transform:rotate(90deg)}
+.dl .dl-copy{background:#eff4ff;border:none;color:var(--blue);white-space:nowrap}
+.dl .dl-source input{background:#f7f9fd;font-size:13px;margin:14px 0 6px;padding:11px 9px}
+@media(max-width:960px){
+ .dl-grid{grid-template-columns:1fr 1fr}
+ .dl-growth{grid-column:1/-1}
+ .dl-releases{grid-row:span 2}
+ .dl-box,.dl-cards .dl-box{padding:15px}
+ .dl-cards,.dl-grid{gap:10px}
+ .dl-cards .dl-row{font-size:13px}
+ .dl-cards svg{width:30px;height:30px;padding:6px}
+}
+@media(max-width:720px){
+ .pa-tabs{font-size:13px;gap:20px;margin-top:0}
+ .pa-tabs a{min-height:46px}
+ .dl-head{margin:19px 0 15px}
+ .dl-head p{font-size:12px;margin-top:4px}
+ .dl-cards{grid-template-columns:1fr 1fr;margin-bottom:10px}
+ .dl-box,.dl-cards .dl-box{border-radius:15px;padding:13px}
+ .dl-grid{grid-template-columns:minmax(0,1fr)}
+ .dl-cards strong,.dl-summary strong,.dl-total strong{font-size:28px}
+ .dl-cards p{font-size:11px}
+ .dl .dl-chart button,.dl-bar b{font-size:10px}
+ .dl-chart{height:175px}
+ .dl-chart:before{bottom:30px}
+ .dl-metrics{justify-content:space-between;gap:2px;margin:12px 0}
+ .dl .dl-metrics button{font-size:11px;padding:0 6px;gap:5px}
+ .dl-metrics i{width:7px;height:7px}
+ .dl .dl-segment button,.dl .dl-copy{font-size:12px;padding-inline:9px}
+ .dl-detail{padding:9px 10px;display:grid;gap:2px}
+ .dl-detail span,.dl-growth p{font-size:11px}
+ .dl-versions{max-height:none}
+ .dl .dl-source input{font-size:12px}
+}
+@media(max-width:370px){
+ .dl-cards svg{width:25px;height:25px;padding:5px}
+ .dl-cards .dl-box{padding:10px}
+ .dl .dl-metrics button{padding:0 4px;font-size:10px}
+ .dl .dl-chart button,.dl-bar b{font-size:9px}
+ .dl .dl-copy{gap:4px;padding-inline:7px}
+}

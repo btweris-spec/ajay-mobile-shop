@@ -33,3 +33,14 @@ The admin dashboard also accepts a SQLite backup through **Restore backup**. Res
 - The storefront checks the catalog revision and refreshes published data in open tabs about every 15 seconds.
 - The initial admin password is never stored in the database. Login uses a scrypt password verifier, a 12-hour signed HttpOnly/SameSite=Strict cookie, same-origin checks on writes, and a small in-memory login rate limit.
 - Keep the Railway environment variables private. If the session signing secret is rotated, sign out and sign in again on all admin sessions.
+
+## App downloads
+
+Sign in at [App downloads](https://rajmobile.shop/admin#downloads) or choose **App downloads** beside **Catalog** in the admin panel. The view refreshes once a minute while visible. Use **Daily** for the last seven days or **Monthly** for twelve months. All periods follow India time. Select a day or month for the exact counts. A dash marks periods before tracking began.
+
+- **Website downloads** counts a complete APK stream from the shop. Clicks, manifest fetches, HEAD requests and partial byte ranges do not increment it. Downloads split into multiple range requests may be missed. A completed stream does not prove installation. Repeat downloads count, and builds from 3.7.1 mark in-app update requests.
+- **Instagram** includes downloads from the [tagged bio link](https://rajmobile.shop/?utm_source=instagram), recognised Instagram referrals and the Instagram browser. Visitors who type the address or open an untagged link in another browser can lose attribution. A forwarded bio link retains its source tag.
+- **First opens** counts one report per fresh installation starting in 3.7.1. The app saves a random one-time receipt before sending, retries when possible and replaces it with a local completion marker after confirmation. The server stores only a digest for duplicate detection. Reports count on receipt, so a phone without a connection may be counted later. Uninstalling and reinstalling can count again. This metric is an estimate based on app reports.
+- **All APK versions** reads GitHub download counts from the APK assets of the current release tag, including the older versions still available. Counts may include repeat or partial requests and overlap website downloads. Do not sum these sources. A saved count is shown with its timestamp if GitHub becomes unavailable.
+
+The private stats endpoint reuses the admin login. A separate SQLite database beside the catalog uses the same volume and a filename ending in `.stats.sqlite`. Store-level aggregates and first-open receipt digests survive catalog restores. The **Backup** button exports the catalog only. Use a volume backup to preserve both databases. Run `node scripts/test-downloads.mjs` for isolated counter tests and `npm run test:admin` after the production build for authentication and catalog regression checks.

@@ -8,6 +8,7 @@ import {cleanCatalog, SOON} from "@/lib/catalog-clean";
 import {partName, searchCatalogEntries, searchTokens} from "@/lib/catalog-search";
 import type {AdminCatalog} from "@/lib/admin-catalog";
 import {usePartsNavigation} from "./use-parts-navigation";
+import {fromInstagram} from "@/lib/download-source";
 import "./store.css";
 
 const shop = {
@@ -70,6 +71,12 @@ export default function Home(){
   const [delayed,setDelayed]=useState(false);
   const refresh=useRef<()=>void>(()=>{});
   const input=useRef<HTMLInputElement>(null);
+  const downloadLink=useRef<HTMLAnchorElement>(null);
+  useEffect(()=>{
+    if(downloadLink.current && fromInstagram(location.href,document.referrer,navigator.userAgent)){
+      downloadLink.current.href="/api/app/latest?utm_source=instagram";
+    }
+  },[]);
   useEffect(()=>{
     const controller=new AbortController();
     let rev=-1, busy=false;
@@ -133,7 +140,7 @@ export default function Home(){
         <button onClick={()=>go()}>Catalog</button><a href="#support">Support</a><a href="/admin">Admin</a>
       </nav>
       <a className="ps-admin-mobile" href="/admin" aria-label="Admin panel"><Shield/></a>
-      <a className="ps-download" href="/api/app/latest" download="Combo Solution.apk" aria-label="Download Combo Solution APK"><Download/> <span>Download APK</span></a>
+      <a className="ps-download" ref={downloadLink} href="/api/app/latest" download="Combo Solution.apk" aria-label="Download Combo Solution APK"><Download/> <span>Download APK</span></a>
     </div></header>
     <div className="ps-wrap">
       <section className={"ps-banner"+(first?"":" ps-compact")}>
