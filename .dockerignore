@@ -67,3 +67,8 @@ docker-compose.yml
 README.md
 CHANGELOG.md
 LICENSE
+
+# Separate Worker build and local storage
+edge
+.wrangler
+.dev.vars*

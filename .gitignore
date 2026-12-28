@@ -65,3 +65,10 @@ next-env.d.ts
 # Local temp files
 temp/
 .data/
+
+# Cloudflare development, generated assets and local staging
+.wrangler/
+.dev.vars*
+edge/.site/
+edge/.runtime/
+edge/.test/

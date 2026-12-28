@@ -77,10 +77,10 @@ async function stopServer(child) {
 }
 
 async function main() {
-  assert.deepEqual(seedCounts, { categories: 15, brands: 104, models: 2285, blanks: 0, newLists: 0 });
-  assert.equal(storefrontEntries.filter(e=>e.model==="Coming soon").length,99);
+  assert.deepEqual(seedCounts, { categories: 15, brands: 104, models: 2288, blanks: 0, newLists: 0 });
+  assert.equal(storefrontEntries.filter(e=>e.model==="Coming soon").length,98);
   assert.equal(searchCatalogEntries(storefrontEntries,"coming soon").length,0);
-  assert.equal(searchCatalogEntries(storefrontEntries,"fingerprint").length,1);
+  assert.equal(searchCatalogEntries(storefrontEntries,"fingerprint").length,4);
   const flex = searchCatalogEntries(storefrontEntries,"charging flex");
   assert.equal(flex.length,8);
   for (const query of ["PCB", "p.c.b.", "charging pcb", "charging patta", "main flex"]) {
@@ -189,7 +189,7 @@ async function main() {
       categories: snapshot.catalog.categories.length,
       brands: snapshot.catalog.categories.reduce((sum, category) => sum + category.brands.length, 0),
       models: snapshot.catalog.categories.reduce((sum, category) => sum + category.brands.reduce((brandSum, brand) => brandSum + brand.models.length, 0), 0),
-    }, { categories: 15, brands: 104, models: 2285 }, "Database seed should preserve the complete current catalog.");
+    }, { categories: 15, brands: 104, models: 2288 }, "Database seed should preserve the complete current catalog.");
     assert.equal(snapshot.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models)).filter((model) => model === "").length, 0);
     assert.equal(snapshot.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models)).filter((model) => model === "New List").length, 0);
 
@@ -287,7 +287,7 @@ async function main() {
     assert.equal(afterRestart.revision, snapshot.revision, "Database revision should persist across a process restart.");
     assert(!JSON.stringify(afterRestart.catalog).includes("ADMIN QA MODEL"), "Temporary test rows should be absent after cleanup.");
     const restoredModels = afterRestart.catalog.categories.flatMap((category) => category.brands.flatMap((brand) => brand.models));
-    assert.equal(restoredModels.length, 2285, "Original model row count should remain intact after CRUD tests.");
+    assert.equal(restoredModels.length, 2288, "Original model row count should remain intact after CRUD tests.");
     assert.equal(restoredModels.filter((model) => model === "").length, 0, "Blank rows must stay absent after CRUD tests.");
     assert.equal(restoredModels.filter((model) => model === "New List").length, 0, "New List placeholders must stay absent after CRUD tests.");
     const newPassword = "Test-" + randomBytes(20).toString("base64url");

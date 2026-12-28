@@ -359,6 +359,7 @@
             "45. Lava Virat V1 Pro 5G = Lava Shark 2 Pro 5G ✅",
             "36. Lava Benco V60 = Lava Benco V62 ✅",
             "46. Lava Play Ultra 5G = Lava Blaze Amoled 2 5G = Lava Blaze Duo 3 5G ✅",
+            "47. Lava Yuva 5G = Lava Yuva 4 Pro ✅",
             "Coming soon"
           ]
         },
@@ -2845,12 +2846,13 @@
           "name": "VIVO IQOO",
           "models": [
             "1.Vivo Y27 = Vivo Y36",
-            "Coming soon"
+            "2.Vivo Y11 = Vivo Y12 = Vivo Y15 = Vivo U10 = Vivo Y17"
           ]
         },
         {
           "name": "REALME OPPO ONEPLUS",
           "models": [
+            "Oppo A16 = Oppo 16s = Oppo A54 4G = Oppo A54S",
             "Coming soon"
           ]
         },
@@ -2863,6 +2865,7 @@
         {
           "name": "SAMSUNG",
           "models": [
+            "1. Samsung A15 5G = Samsung F15 5G = Samsung M15 5G",
             "Coming soon"
           ]
         },

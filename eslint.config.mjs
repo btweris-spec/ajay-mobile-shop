@@ -14,6 +14,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "server.js",
     "railway-entrypoint.cjs",
+    "edge/.runtime/**",
+    "edge/.site/**",
+    ".wrangler/**",
+    "edge/transfer.cjs",
   ]),
 ]);
 

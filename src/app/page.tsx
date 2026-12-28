@@ -95,18 +95,27 @@ export default function Home(){
   useEffect(()=>{
     const controller=new AbortController();
     let rev=-1, busy=false;
+    // The Worker can notify visible pages when the catalog changes. The ordinary
+    // HTTP revision check stays available on Railway, offline and on older WebViews.
+    const push=process.env.NEXT_PUBLIC_CATALOG_PUSH==="1";
+    let socket:WebSocket|null=null;
+    let dirty=false;
+    let changedRevision=-1;
+    let lastSignal=0;
     async function update(){
       if (busy||document.hidden||controller.signal.aborted) return;
       busy=true;
+      const fresh=dirty;
+      dirty=false;
       const opts={signal:controller.signal,cache:"no-store" as const};
       try {
-        const r=await fetch("/api/catalog/revision",opts);
+        const r=await fetch("/api/catalog/revision"+(fresh?"?fresh=1":""),opts);
         if(!r.ok) throw Error();
         const info=await r.json();
         if(controller.signal.aborted) return;
         setDelayed(info.autoSync && !info.sourceAvailable && !!info.lastSourceCheck);
         if(info.revision!==rev){
-          const res=await fetch("/api/catalog",opts);
+          const res=await fetch("/api/catalog"+(push?"?revision="+info.revision:""),opts);
           if(!res.ok) throw Error();
           const snap=await res.json();
           const clean=cleanCatalog(snap.catalog);
@@ -116,15 +125,63 @@ export default function Home(){
         }
         setLive(true);
       } catch{ if(!controller.signal.aborted)setLive(false); }
-      finally{busy=false;if(!controller.signal.aborted)setRefreshing(false);}
+      finally{
+        busy=false;
+        if(!controller.signal.aborted){
+          setRefreshing(false);
+          if(dirty && changedRevision!==rev) void update();
+        }
+      }
     }
-    refresh.current=()=>{if(!busy){setRefreshing(true);void update();}};
-    void update();
-    const timer=setInterval(update,15000);
-    document.addEventListener("visibilitychange",update);
-    window.addEventListener("online",update);
-    window.addEventListener("pageshow",update);
-    return ()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",update);window.removeEventListener("online",update);window.removeEventListener("pageshow",update);};
+    function disconnect(){
+      const old=socket;
+      socket=null;
+      old?.close();
+    }
+    function connect(){
+      if(!push||socket||document.hidden||controller.signal.aborted||typeof WebSocket==="undefined") return;
+      try{
+        const url=new URL("/api/catalog/events",window.location.href);
+        url.protocol=location.protocol==="https:"?"wss:":"ws:";
+        const ws=new WebSocket(url);
+        socket=ws;
+        lastSignal=Date.now();
+        ws.onmessage=e=>{
+          if(socket!==ws) return;
+          try{
+            const info=JSON.parse(e.data);
+            if(!Number.isSafeInteger(info.revision)) return;
+            lastSignal=Date.now();
+            setDelayed(Boolean(info.delayed));
+            if(info.revision!==rev){changedRevision=info.revision;dirty=true;void update();}
+          }catch{disconnect();}
+        };
+        ws.onclose=()=>{if(socket===ws)socket=null;};
+      }catch{disconnect();}
+    }
+    function resume(){
+      if(document.hidden){disconnect();return;}
+      connect();
+      void update();
+    }
+    refresh.current=()=>{if(!busy){dirty=true;setRefreshing(true);void update();}};
+    resume();
+    const timer=setInterval(()=>{
+      if(!push||!socket||Date.now()-lastSignal>120000){disconnect();resume();}
+    },push?45000:15000);
+    document.addEventListener("visibilitychange",resume);
+    window.addEventListener("online",resume);
+    window.addEventListener("pageshow",resume);
+    window.addEventListener("pagehide",disconnect);
+    return ()=>{
+      controller.abort();
+      disconnect();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange",resume);
+      window.removeEventListener("online",resume);
+      window.removeEventListener("pageshow",resume);
+      window.removeEventListener("pagehide",disconnect);
+    };
   },[]);
   const cats=useMemo(()=>data.categories.map(c=>{
     const brands=c.brands.map(b=>({...b,pending:b.models.includes(SOON),models:b.models.filter(m=>m!==SOON)}));

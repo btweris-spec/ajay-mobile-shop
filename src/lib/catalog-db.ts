@@ -38,26 +38,8 @@ const container = globalThis as typeof globalThis & {
 const repositoryPromises = container.ajayCatalogRepositories ??= new Map<string, Promise<CatalogRepository>>();
 const initialData = initialCatalog as Catalog;
 
-export function isCatalog(value: unknown): value is Catalog {
-  if (!value || typeof value !== "object" || !Array.isArray((value as Catalog).categories)) return false;
-  const catalog = value as Catalog;
-  if (catalog.categories.length > 100) return false;
-
-  let brandCount = 0;
-  let modelCount = 0;
-  for (const category of catalog.categories) {
-    if (!category || typeof category.name !== "string" || category.name.length > 160 || !Array.isArray(category.brands)) return false;
-    brandCount += category.brands.length;
-    if (brandCount > 1000) return false;
-    for (const brand of category.brands) {
-      if (!brand || typeof brand.name !== "string" || brand.name.length > 160 || !Array.isArray(brand.models)) return false;
-      modelCount += brand.models.length;
-      if (modelCount > 100_000) return false;
-      if (brand.models.some((model) => typeof model !== "string" || model.length > 4000)) return false;
-    }
-  }
-  return true;
-}
+import { isCatalog } from "./catalog-format";
+export {isCatalog};
 
 function getDatabasePath() {
   if (process.env.NODE_ENV === "production" && !process.env.CATALOG_DB_PATH) {

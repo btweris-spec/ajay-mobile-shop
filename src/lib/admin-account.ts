@@ -1,19 +1,13 @@
 import "server-only";
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 const shared = globalThis as typeof globalThis & { comboOwnerDb?: DatabaseSync };
-const verifierFormat = /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/i;
-const options = { N:32768, r:8, p:1, maxmem:64*1024*1024 };
-
-export function gmailAddress(input:unknown) {
-  if (typeof input !== "string" || input.length > 254) return "";
-  const email = input.trim().toLowerCase();
-  if (!/^[a-z0-9]+(?:\.[a-z0-9]+)*(?:\+[a-z0-9._-]+)?@gmail\.com$/.test(email)) return "";
-  return email;
-}
+import { verifierFormat, gmailAddress, newVerifier } from "./owner-password";
+export {checkPassword, gmailAddress} from "./owner-password";
+export const getSessionSecret = () => process.env.ADMIN_SESSION_SECRET;
 
 // Keep the owner record outside the downloadable, replaceable catalog.
 function database() {
@@ -52,17 +46,9 @@ export function owner():Owner {
   return {email,verifier:row.verifier,revision:Number(row.revision)};
 }
 
-export function checkPassword(password:string, verifier:string) {
-  const [,salt,digest]=verifier.split("$");
-  const actual = scryptSync(password, Buffer.from(salt,"hex"),64,options);
-  return timingSafeEqual(Buffer.from(digest,"hex"),actual);
-}
-
 export function changePassword(account:Owner,newPassword:string) {
   const {key}=baseline();
-  const salt=randomBytes(16);
-  const hash=scryptSync(newPassword,salt,64,options);
-  const verifier=["scrypt",salt.toString("hex"),hash.toString("hex")].join("$");
+  const verifier=newVerifier(newPassword);
   const result=database().prepare(
     "INSERT INTO owner(id,baseline,verifier,revision) VALUES(1,?,?,?) " +
     "ON CONFLICT(id) DO UPDATE SET baseline=excluded.baseline,verifier=excluded.verifier,revision=excluded.revision " +

@@ -18,6 +18,7 @@ function load(file){
   new Function("exports","require",js)(result, name=>modules[name]??require(name));
   return result;
 }
+modules["./stats-report"] = load("lib/stats-report");
 const stats = modules["./download-stats"] = modules["@/lib/download-stats"] = load("lib/download-stats");
 const source = modules["./download-source"] = load("lib/download-source");
 const {apkStream} = load("lib/apk-stream");

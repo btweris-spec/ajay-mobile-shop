@@ -1,6 +1,6 @@
 import "server-only";
 
-import {owner,type Owner} from "./admin-account";
+import {owner,getSessionSecret,type Owner} from "./admin-account";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -8,7 +8,7 @@ const SESSION_COOKIE = "ajay_admin_session";
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
 
 function sessionSecret() {
-  const secret = process.env.ADMIN_SESSION_SECRET;
+  const secret = getSessionSecret();
   return secret && secret.length >= 32 ? secret : null;
 }
 
